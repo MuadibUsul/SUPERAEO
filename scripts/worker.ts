@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { UnrecoverableError, Worker } from "bullmq";
 import IORedis from "ioredis";
-import type { Prisma } from "@/generated/prisma/client";
+import type { AnalysisJob, Prisma } from "@/generated/prisma/client";
 
 import { getPrisma } from "@/server/db";
 import { runFullDiagnosis } from "@/server/diagnosis/diagnosis-service";
@@ -13,6 +13,7 @@ import { withJobTrace } from "@/server/observability/job-wrapper";
 import { generateLongTailOpportunitySnapshot, buildQuestionTerritorySnapshot } from "@/server/opportunity/opportunity-service";
 import {
   closeQueueConnections,
+  type EnqueueableJobType,
   getQueue,
   getQueueNames,
   isKnownQueueName,
@@ -25,6 +26,7 @@ import {
   WORKER_PROTOCOL_VERSION,
 } from "@/server/queue/worker-health";
 import { executeSamplingRun } from "@/server/sampling/execute-run";
+import { cleanupRetention } from "@/server/evidence/retention";
 import { buildSemanticNebulaSnapshots } from "@/server/semantic-nebula/nebula-service";
 
 if (!isRedisConfigured()) {
@@ -43,6 +45,52 @@ const connection = new IORedis(process.env.REDIS_URL!, {
 connection.on("error", (error) => {
   console.error("Worker Redis connection error", error);
 });
+
+/**
+ * Shared failure tail for both workers: mark the durable job failed with the
+ * safe message, record the trace event, and convert non-retryable provider
+ * failures into BullMQ UnrecoverableError so attempts are not burned. Always
+ * throws.
+ */
+async function failAnalysisJob(input: {
+  job: { id?: string; queueName: string; name: string };
+  analysisJob: AnalysisJob | null;
+  error: unknown;
+  errorCode: string;
+  errorMessage: string;
+  traceRunId?: string;
+}): Promise<never> {
+  const normalized = normalizeError(input.error, {
+    errorCode: input.errorCode,
+    message: input.errorMessage,
+    status: 500,
+  });
+  await getPrisma().analysisJob.updateMany({
+    where: { queueJobId: input.job.id },
+    data: {
+      status: "failed",
+      completedAt: new Date(),
+      error: `${normalized.safeMessage} Trace ID: ${input.analysisJob?.traceId ?? "unknown"}`,
+    },
+  });
+  await recordTraceEvent({
+    traceId: input.analysisJob?.traceId,
+    severity: "error",
+    eventType: "worker.job.failed",
+    subsystem: "worker",
+    operation: input.job.name,
+    status: "failed",
+    error: input.error,
+    projectId: input.analysisJob?.projectId ?? undefined,
+    runId: input.traceRunId,
+    analysisJobId: input.analysisJob?.id,
+    metadata: { queueName: input.job.queueName, queueJobId: input.job.id },
+  });
+  if (isNonRetryableError(input.error)) {
+    throw new UnrecoverableError(input.error instanceof Error ? input.error.message : String(input.error));
+  }
+  throw input.error;
+}
 
 const samplingWorker = new Worker(
   getQueueNames().samplingRun,
@@ -85,40 +133,74 @@ const samplingWorker = new Worker(
       });
       return run;
     } catch (error) {
-      const normalized = normalizeError(error, {
-        errorCode: "SAMPLING_WORKER_FAILED",
-        message: "采样任务失败，请重试或联系管理员。",
-        status: 500,
-      });
-      await prisma.analysisJob.updateMany({
-        where: { queueJobId: job.id },
-        data: {
-          status: "failed",
-          completedAt: new Date(),
-          error: `${normalized.safeMessage} Trace ID: ${analysisJob?.traceId ?? "unknown"}`,
-        },
-      });
-      await recordTraceEvent({
-        traceId: analysisJob?.traceId,
-        severity: "error",
-        eventType: "worker.job.failed",
-        subsystem: "worker",
-        operation: "sampling_run",
-        status: "failed",
+      await failAnalysisJob({
+        job,
+        analysisJob,
         error,
-        projectId: analysisJob?.projectId ?? undefined,
-        runId: payload.runId,
-        analysisJobId: analysisJob?.id,
-        metadata: { queueName: job.queueName, queueJobId: job.id },
+        errorCode: "SAMPLING_WORKER_FAILED",
+        errorMessage: "采样任务失败，请重试或联系管理员。",
+        traceRunId: payload.runId,
       });
-      if (isNonRetryableError(error)) {
-        throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
-      }
-      throw error;
     }
   },
   { connection },
 );
+
+type SemanticPayload = {
+  projectId: string;
+  subjectId?: string;
+  runId?: string;
+  brandProbeRunId?: string;
+  requestedByUserId?: string;
+};
+
+type SemanticJobType = Exclude<EnqueueableJobType, "sampling_run">;
+
+/**
+ * jobType -> handler catalog for the semantic.intelligence queue. The Record is
+ * keyed by every non-sampling enqueueable type, so adding a job to
+ * ENQUEUEABLE_JOB_TYPES without a handler fails to compile.
+ */
+const SEMANTIC_JOB_HANDLERS: Record<SemanticJobType, (input: {
+  payload: SemanticPayload;
+  analysisJob: AnalysisJob | null;
+}) => Promise<unknown>> = {
+  full_diagnosis: ({ payload, analysisJob }) =>
+    runFullDiagnosis({
+      projectId: payload.projectId,
+      requestedByUserId: payload.requestedByUserId,
+      analysisJobId: analysisJob?.id,
+    }),
+  brand_probe_run: ({ payload, analysisJob }) => {
+    if (!payload.brandProbeRunId) {
+      throw new Error("brand_probe_run requires brandProbeRunId.");
+    }
+    return runBrandProbeRun({
+      runId: payload.brandProbeRunId,
+      analysisJobId: analysisJob?.id,
+    });
+  },
+  semantic_nebula_build: ({ payload, analysisJob }) =>
+    buildSemanticNebulaSnapshots({
+      projectId: payload.projectId,
+      subjectId: payload.subjectId,
+      runId: payload.runId,
+      analysisJobId: analysisJob?.id,
+    }),
+  long_tail_opportunity_generation: ({ payload, analysisJob }) =>
+    generateLongTailOpportunitySnapshot({
+      projectId: payload.projectId,
+      subjectId: payload.subjectId,
+      requestedByUserId: payload.requestedByUserId,
+      analysisJobId: analysisJob?.id,
+    }),
+  question_territory_build: ({ payload, analysisJob }) =>
+    buildQuestionTerritorySnapshot({
+      projectId: payload.projectId,
+      subjectId: payload.subjectId,
+      analysisJobId: analysisJob?.id,
+    }),
+};
 
 const semanticWorker = new Worker(
   getQueueNames().semanticIntelligence,
@@ -149,46 +231,11 @@ const semanticWorker = new Worker(
           metadata: { queueName: job.queueName, queueJobId: job.id, brandProbeRunId: payload.brandProbeRunId },
         },
         async () => {
-          if (job.name === "full_diagnosis") {
-            return runFullDiagnosis({
-              projectId: payload.projectId,
-              requestedByUserId: payload.requestedByUserId,
-              analysisJobId: analysisJob?.id,
-            });
+          const handler = SEMANTIC_JOB_HANDLERS[job.name as SemanticJobType];
+          if (!handler) {
+            throw new Error(`Unsupported semantic intelligence job: ${job.name}`);
           }
-          if (job.name === "brand_probe_run") {
-            if (!payload.brandProbeRunId) {
-              throw new Error("brand_probe_run requires brandProbeRunId.");
-            }
-            return runBrandProbeRun({
-              runId: payload.brandProbeRunId,
-              analysisJobId: analysisJob?.id,
-            });
-          }
-          if (job.name === "semantic_nebula_build") {
-            return buildSemanticNebulaSnapshots({
-              projectId: payload.projectId,
-              subjectId: payload.subjectId,
-              runId: payload.runId,
-              analysisJobId: analysisJob?.id,
-            });
-          }
-          if (job.name === "long_tail_opportunity_generation") {
-            return generateLongTailOpportunitySnapshot({
-              projectId: payload.projectId,
-              subjectId: payload.subjectId,
-              requestedByUserId: payload.requestedByUserId,
-              analysisJobId: analysisJob?.id,
-            });
-          }
-          if (job.name === "question_territory_build") {
-            return buildQuestionTerritorySnapshot({
-              projectId: payload.projectId,
-              subjectId: payload.subjectId,
-              analysisJobId: analysisJob?.id,
-            });
-          }
-          throw new Error(`Unsupported semantic intelligence job: ${job.name}`);
+          return handler({ payload, analysisJob });
         },
       );
 
@@ -203,36 +250,14 @@ const semanticWorker = new Worker(
       });
       return result;
     } catch (error) {
-      const normalized = normalizeError(error, {
-        errorCode: "SEMANTIC_WORKER_FAILED",
-        message: "语义智能任务失败，请重试或联系管理员。",
-        status: 500,
-      });
-      await prisma.analysisJob.updateMany({
-        where: { queueJobId: job.id },
-        data: {
-          status: "failed",
-          completedAt: new Date(),
-          error: `${normalized.safeMessage} Trace ID: ${analysisJob?.traceId ?? "unknown"}`,
-        },
-      });
-      await recordTraceEvent({
-        traceId: analysisJob?.traceId,
-        severity: "error",
-        eventType: "worker.job.failed",
-        subsystem: "worker",
-        operation: job.name,
-        status: "failed",
+      await failAnalysisJob({
+        job,
+        analysisJob,
         error,
-        projectId: analysisJob?.projectId ?? undefined,
-        runId: analysisJob?.runId ?? undefined,
-        analysisJobId: analysisJob?.id,
-        metadata: { queueName: job.queueName, queueJobId: job.id },
+        errorCode: "SEMANTIC_WORKER_FAILED",
+        errorMessage: "语义智能任务失败，请重试或联系管理员。",
+        traceRunId: analysisJob?.runId ?? undefined,
       });
-      if (isNonRetryableError(error)) {
-        throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
-      }
-      throw error;
     }
   },
   { connection },
@@ -256,6 +281,7 @@ void reconcileStaleRunningJobs().catch((error) => {
   console.error("Failed to reconcile stale running jobs", error);
 });
 startHeartbeat();
+startRetentionSweep();
 
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
@@ -286,6 +312,32 @@ function startHeartbeat() {
   void writeHeartbeat();
   heartbeatInterval = setInterval(() => void writeHeartbeat(), HEARTBEAT_INTERVAL_MS);
   heartbeatInterval.unref?.();
+}
+
+const RETENTION_SWEEP_INTERVAL_MS = 24 * 60 * 60_000;
+const RETENTION_SWEEP_START_DELAY_MS = 5 * 60_000;
+let retentionInterval: NodeJS.Timeout | null = null;
+
+/**
+ * The retention cleanup script was previously only runnable by hand; the worker
+ * is the one long-lived process, so it owns the daily sweep. Each sweep is
+ * bounded (see retention.ts), so a missed or failing run self-heals on the next
+ * one. Sweeps run in-process rather than through the queue because they are
+ * maintenance work, not user-visible jobs with stage history.
+ */
+function startRetentionSweep() {
+  setTimeout(() => void runRetentionSweep(), RETENTION_SWEEP_START_DELAY_MS).unref?.();
+  retentionInterval = setInterval(() => void runRetentionSweep(), RETENTION_SWEEP_INTERVAL_MS);
+  retentionInterval.unref?.();
+}
+
+async function runRetentionSweep() {
+  try {
+    const result = await cleanupRetention();
+    console.log("Retention sweep completed", result);
+  } catch (error) {
+    console.error("Retention sweep failed", error);
+  }
 }
 
 async function writeHeartbeat() {
@@ -384,6 +436,10 @@ async function shutdown(signal: string) {
   if (heartbeatInterval) {
     clearInterval(heartbeatInterval);
     heartbeatInterval = null;
+  }
+  if (retentionInterval) {
+    clearInterval(retentionInterval);
+    retentionInterval = null;
   }
 
   try {

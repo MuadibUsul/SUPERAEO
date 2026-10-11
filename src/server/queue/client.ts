@@ -8,11 +8,26 @@ import { connectedControlRedis } from "@/server/redis-control";
 
 const QUEUE_NAMES = {
   samplingRun: "sampling.run",
-  responseAnalyze: "response.analyze",
-  graphBuild: "entity.graph.build",
-  reportGenerate: "report.generate",
   semanticIntelligence: "semantic.intelligence",
 } as const;
+
+/**
+ * The job types any code path may enqueue. The other six values of the
+ * AnalysisJobType enum (response_analysis, stability_analysis, semantic_coverage,
+ * graph_build, report_generation, opportunity_probe_sampling) have no producer
+ * and no consumer; rows with those types may exist in history but they are not
+ * enqueueable, and the admin retry endpoint rejects them explicitly.
+ */
+export const ENQUEUEABLE_JOB_TYPES = [
+  "full_diagnosis",
+  "brand_probe_run",
+  "sampling_run",
+  "semantic_nebula_build",
+  "long_tail_opportunity_generation",
+  "question_territory_build",
+] as const;
+
+export type EnqueueableJobType = (typeof ENQUEUEABLE_JOB_TYPES)[number];
 
 const QUEUE_REDIS_OPTIONS = {
   connectTimeout: 1000,
@@ -86,19 +101,7 @@ export function getQueue(name: QueueName) {
 
 export async function enqueueAnalysisJob(input: {
   queueName: QueueName;
-  jobType:
-    | "full_diagnosis"
-    | "brand_probe_run"
-    | "sampling_run"
-    | "response_analysis"
-    | "stability_analysis"
-    | "semantic_coverage"
-    | "graph_build"
-    | "report_generation"
-    | "semantic_nebula_build"
-    | "long_tail_opportunity_generation"
-    | "question_territory_build"
-    | "opportunity_probe_sampling";
+  jobType: EnqueueableJobType;
   projectId?: string;
   runId?: string;
   payload: Prisma.InputJsonValue;

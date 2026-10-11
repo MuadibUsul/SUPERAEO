@@ -268,7 +268,7 @@ DIAGNOSIS_BUILDING_EVIDENCE_REPORT  生成 AI 认知审计报告
 4. ~~P0-4 昂贵 AI 端点仍无限流~~ ✅ 已修复 —— `enforceOrgRateLimit`（组织桶）接入 10 个变更端点（diagnosis/start、probe-runs、keywords/queries generate、opportunities、question-territory、semantic-nebula、semantic-coverage、runs 创建/执行），限流常量内联在各路由。
 5. **P2-3 保留期清理从未被调度** —— 脚本已加单次 200 对象上限并批量化行删除（`retention.ts`），但仍需接入 worker 重复任务或外部 cron。
 6. ~~P3-1 登录失败日志含明文邮箱~~ ✅ 已修复 —— 改存 sha256(`emailHash`)。
-7. **P1-4 迁移可复现性** —— 仍开放：CI 加 `migrate diff --from-migrations --exit-code`。
+7. ~~P1-4 迁移可复现性~~ ✅ 已修复（2026-10-11）—— CI validate 加 postgres service + `migrate diff --from-migrations --exit-code` 漂移门禁；**门禁上线即抓到三处真实漂移并修复**（query_samples 唯一索引缺 model_key 列、cognition_experiments 遗留 DEFAULT、两处索引名/排序声明与手写迁移不符——详见 §10 批次七）。
 
 **低**
 
@@ -448,13 +448,28 @@ ALLOW_LOCAL_DIAGNOSIS           # 仅开发：生产默认要求真实 worker
     start/status 路由收敛为"门控 + 调用"薄层。
   - **顺带修复**：instrumentation.ts 曾把 pg/Prisma 打进 Edge 运行时（build 报 Ecmascript error），
     按 Next 文档用 `NEXT_RUNTIME === "nodejs"` 门控 + 动态 import，打包错误清零。
+- [x] **批次七：job registry、retention 调度、迁移漂移门禁（2026-10-11 第四轮）**
+  - **队列收敛**：`QUEUE_NAMES` 删除 3 个无消费者的死队列（response.analyze / entity.graph.build /
+    report.generate）；12 个 jobType 收敛为 `ENQUEUEABLE_JOB_TYPES`（6 个活类型）；worker.ts 语义队列的
+    if-chain 换成 `SEMANTIC_JOB_HANDLERS` 映射表（`Record<Exclude<EnqueueableJobType,"sampling_run">,...>`
+    —— 新增 jobType 不配 handler 直接编译失败）；两个 Worker 各约 30 行的 catch 尾部抽成 `failAnalysisJob`；
+    admin 队列重试端点对退役队列/类型显式 409（不再让重试进黑洞）。
+  - **retention 调度（P2-3）**：worker 进程内置每日清扫（首跑延迟 5 分钟），`cleanup-retention.ts` 保留为
+    手动入口。
+  - **迁移漂移门禁（P1-4）**：`prisma.config.ts` 加 `shadowDatabaseUrl`；CI validate job 加 postgres
+    service + `migrate diff --from-migrations --exit-code`。**本地验证时门禁抓到三处真实漂移，全部修复**：
+    ① schema 的 `@@unique([runId,queryId,modelKey,sampleIndex])` 从未生成迁移——生产库仍 enforce 3 列旧索引
+    （新增对账迁移 `20261011000001_migration_drift_reconciliation`：换 4 列唯一索引 + 清除
+    cognition_experiments 两个遗留 DEFAULT；数学上安全：3 列唯一成立则 4 列超集必然唯一）；
+    ② `metric_snapshots` 手写迁移是 `createdAt DESC`，schema 声明为升序——schema 补 `(sort: Desc)`；
+    ③ `evidence_claims` 手写迁移索引名 65 字符被 Postgres 截断到 63——schema 用 `map:` 钉到截断后真名。
+    现状：`migrate diff --exit-code` = 0（No difference detected）。
 - [ ] **未做（留给下一批）**：剩余巨型文件（proof-service 734、cip-metrics 589、semantic-term-extractor 562、
   opportunity-service 521、cognition-universe 928、reports/page 819、audit-status-panel 669）、
-  env 集中 `src/lib/env.ts`、job registry 与死队列清理、schema 拆多文件 + String→enum、
+  env 集中 `src/lib/env.ts`、schema 拆多文件 + Prisma enum 清理（6 个退役 jobType 仍在 enum 里）、
   API 路由的 DB 依赖集成测试与 e2e、78 处裸 throw 全量迁移 CipError、
-  i18n 内联三元迁移（86 处）、apiFetch/usePolling、AdminTablePage、CI 增加 `migrate diff` 校验、
-  retention 调度接入、starcloudtool 双拷贝接回。
+  i18n 内联三元迁移（86 处）、apiFetch/usePolling、AdminTablePage、starcloudtool 双拷贝接回。
 
-**验证记录（第三轮）**：`tsc --noEmit` ✓ · `npm test` 224/224 ✓（新增 retry-policy 4 例）·
-`test:auth-matrix` ✓ · `eslint src` ✓ · `check:api-auth` 34 ✓ · `next build` ✓（Ecmascript 打包错误 0）。
-前五批已以 3 个 commit 落盘（3b3f95e / 4029303 / d4677fe），本批改动未提交。
+**验证记录（第四轮）**：`prisma generate/validate` ✓ · `migrate diff --exit-code` = 0 ✓ ·
+`tsc --noEmit` ✓ · `npm test` 224/224 ✓ · `test:auth-matrix` ✓ · `check:api-auth` 34 ✓ ·
+`eslint src` ✓ · `next build` ✓。前六批已落盘（至 dc42c3a），本批改动未提交。

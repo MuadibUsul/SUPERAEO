@@ -21,6 +21,21 @@ jobs:
     timeout-minutes: 20
     env:
       DATABASE_URL: postgresql://build:build@localhost:5432/build?schema=public
+      SHADOW_DATABASE_URL: postgresql://build:build@localhost:5432/shadow?schema=public
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: build
+          POSTGRES_PASSWORD: build
+          POSTGRES_DB: build
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U build"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +45,10 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx prisma validate
+      - name: Verify migrations reproduce the schema (P1-4 drift gate)
+        run: |
+          echo "CREATE DATABASE shadow;" | npx prisma db execute --stdin
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run test:auth-matrix

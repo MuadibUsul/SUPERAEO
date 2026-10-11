@@ -937,7 +937,7 @@ model MetricSnapshot {
   subject                  ProjectSubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   run                      SamplingRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
 
-  @@index([projectId, subjectId, createdAt])
+  @@index([projectId, subjectId, createdAt(sort: Desc)])
   @@index([projectId, runId])
   @@index([subjectId, runId])
   @@map("metric_snapshots")
@@ -1764,7 +1764,10 @@ model EvidenceClaim {
   run             SamplingRun?          @relation(fields: [runId], references: [id], onDelete: SetNull)
   links           EvidenceLink[]
 
-  @@index([projectId, claimType, evidenceGrade, createdAt])
+  // `map` pins Prisma's generated name to what the hand-written
+  // evidence_trust_layer migration actually created: Postgres truncated the
+  // 65-char name to 63 bytes, so the database index ends in `_created_id`.
+  @@index([projectId, claimType, evidenceGrade, createdAt], map: "evidence_claims_project_id_claim_type_evidence_grade_created_id")
   @@index([reportId])
   @@index([runId])
   @@map("evidence_claims")

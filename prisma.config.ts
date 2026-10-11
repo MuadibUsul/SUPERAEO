@@ -10,5 +10,9 @@ export default defineConfig({
   },
   datasource: {
     url: process.env["DATABASE_URL"],
+    // Required by `prisma migrate diff --from-migrations` (the CI drift gate):
+    // migrations are replayed against this scratch database, never the
+    // application datasource. Point it at an empty database.
+    shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"],
   },
 });

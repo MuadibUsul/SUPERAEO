@@ -2,7 +2,7 @@ import type { Prisma, SubjectEntityType } from "@/generated/prisma/client";
 import { getNebulaScopeDefinition } from "@/server/semantic-nebula/nebula-registry";
 import { calculateSemanticGravity } from "@/server/semantic-nebula/semantic-gravity";
 import { extractSemanticTermCandidates } from "@/server/semantic-nebula/semantic-term-extractor";
-import { legacyTermDomain } from "@/server/semantic-nebula/ontology";
+import { legacyTermDomain } from "@/server/semantics/ontology";
 import {
   type NebulaScope,
   type SemanticNebulaBuildResult,

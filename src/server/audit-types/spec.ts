@@ -9,7 +9,7 @@ import { getEntityProfile } from "@/server/entity/entity-profiles";
  * Deliberately not restated here, because each already branches per type and a
  * second copy would drift:
  *   - probe prompt wording      -> probe-templates.ts
- *   - nebula ontology weights   -> semantic-nebula/ontology.ts
+ *   - nebula ontology weights   -> semantics/ontology.ts
  *   - accuracy metrics          -> metrics/cip-metrics.ts
  *   - primary metric, top risk,
  *     verdict lead, comparison

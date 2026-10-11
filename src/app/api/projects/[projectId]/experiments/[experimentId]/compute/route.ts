@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { computeExperimentResult, finalizeExperimentWavesForRun } from "@/server/analysis/proof-service";
-import { getProject } from "@/server/data/projects";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 
@@ -11,14 +10,9 @@ type Context = {
 };
 
 export const POST = withApiTrace<Context>({ subsystem: "proof", operation: "experiments.compute" }, async function POST(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId, experimentId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
 
   const experiment = await getPrisma().cognitionExperiment.findFirst({
     where: { id: experimentId, projectId },

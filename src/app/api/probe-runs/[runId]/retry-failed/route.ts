@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
+import { requireWriteSession } from "@/server/auth/api-access";
 import { getBrandProbeRun } from "@/server/brand-probes/brand-probe-service";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
@@ -11,7 +11,7 @@ type Context = {
 };
 
 export const POST = withApiTrace<Context>({ subsystem: "brand_probe", operation: "probe_runs.retry_failed" }, async function POST(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
+  const auth = await requireWriteSession();
   if (!auth.ok) return auth.response;
   const { runId } = await params;
   const run = await getBrandProbeRun(runId, auth.session);

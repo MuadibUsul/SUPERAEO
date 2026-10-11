@@ -6,7 +6,7 @@ import type { AIJsonInput, AITextInput, AITextResult, ProviderRuntime } from "@/
 import { getDefaultEnabledProvider, validateProviderCompatibility } from "@/server/ai/provider-config";
 import { acquireProviderPermit, releaseProviderPermit, settleProviderPermit } from "@/server/ai/provider-guard";
 import { asRecord } from "@/server/utils/coerce";
-import { usageNumbers } from "@/server/brand-probes/token-cost";
+import { usageNumbers } from "@/server/ai/pricing";
 import { getTraceContext } from "@/server/observability/trace-context";
 import {
   anthropicText,

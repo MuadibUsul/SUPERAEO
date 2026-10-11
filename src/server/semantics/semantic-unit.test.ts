@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canonicalizeRelation, canonicalizeSemanticLabel } from "@/server/semantic-nebula/ontology";
-import { extractProbeSemanticUnits } from "@/server/semantic-nebula/semantic-unit";
+import { canonicalizeRelation, canonicalizeSemanticLabel } from "@/server/semantics/ontology";
+import { extractProbeSemanticUnits } from "@/server/semantics/semantic-unit";
 
 test("canonicalizes multilingual concepts and relation aliases", () => {
   assert.equal(canonicalizeSemanticLabel("AI"), "artificial intelligence");

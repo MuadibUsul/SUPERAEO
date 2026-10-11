@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { semanticDomains } from "@/server/semantic-nebula/ontology";
+import { semanticDomains } from "@/server/semantics/ontology";
 
 export const probeRunModes = ["demo", "standard", "max500", "max1000"] as const;
 export const probeDepthLevels = ["primary", "rationale", "decision", "comparison"] as const;

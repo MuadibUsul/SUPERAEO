@@ -4,7 +4,7 @@ import test from "node:test";
 import { calculateExplorationMetrics } from "@/server/analysis/semantic-exploration-metrics";
 import { generateAdaptiveProbeCandidates } from "@/server/brand-probes/adaptive-probe-planner";
 import { applyProbeOccurrenceCounts, clusterSemanticUnits } from "@/server/semantic-nebula/semantic-clustering";
-import { extractProbeSemanticUnits } from "@/server/semantic-nebula/semantic-unit";
+import { extractProbeSemanticUnits } from "@/server/semantics/semantic-unit";
 
 test("seed response -> units -> clusters -> coverage gap -> adaptive probe -> second coverage", () => {
   const seedUnits = extractProbeSemanticUnits({

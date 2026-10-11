@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
-import { getProject } from "@/server/data/projects";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { buildReportSnapshot } from "@/server/report/report-snapshot";
@@ -12,14 +11,9 @@ type Context = {
 };
 
 export const GET = withApiTrace<Context>({ subsystem: "report", operation: "reports.list" }, async function GET(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId);
+  if (!access.ok) return access.response;
 
   const reports = await getPrisma().report.findMany({
     where: { projectId },
@@ -30,16 +24,11 @@ export const GET = withApiTrace<Context>({ subsystem: "report", operation: "repo
 });
 
 export const POST = withApiTrace<Context>({ subsystem: "report", operation: "reports.create" }, async function POST(request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
 
-  if (project.data._count.runs === 0) {
+  if (access.project._count.runs === 0) {
     return NextResponse.json(
       { error: "Complete at least one sampling run before generating a report." },
       { status: 409 },
@@ -50,12 +39,12 @@ export const POST = withApiTrace<Context>({ subsystem: "report", operation: "rep
   const title =
     typeof json.title === "string" && json.title.trim()
       ? json.title.trim()
-      : `${project.data.brandName} Cognition Audit`;
-  const subject = project.data.subjects[0];
+      : `${access.project.brandName} Cognition Audit`;
+  const subject = access.project.subjects[0];
   const snapshot = await buildReportSnapshot({
     projectId,
     subjectId: subject?.id,
-    subjectName: subject?.displayName ?? project.data.brandName,
+    subjectName: subject?.displayName ?? access.project.brandName,
   });
   const visibilityScore = visibilityScoreFromSnapshot(snapshot);
   const runId = runIdFromSnapshot(snapshot);

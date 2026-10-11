@@ -2,13 +2,20 @@ export class CipError extends Error {
   readonly errorCode: string;
   readonly status: number;
   readonly metadata?: Record<string, unknown>;
+  /**
+   * True for failures retrying can never fix (bad API key, malformed request,
+   * unsupported model). Workers must surface this as an UnrecoverableError
+   * instead of burning attempts.
+   */
+  readonly nonRetryable: boolean;
 
-  constructor(message: string, options: { errorCode?: string; status?: number; metadata?: Record<string, unknown>; cause?: unknown } = {}) {
+  constructor(message: string, options: { errorCode?: string; status?: number; metadata?: Record<string, unknown>; nonRetryable?: boolean; cause?: unknown } = {}) {
     super(message, { cause: options.cause });
     this.name = "CipError";
     this.errorCode = options.errorCode ?? "CIP_ERROR";
     this.status = options.status ?? 500;
     this.metadata = options.metadata;
+    this.nonRetryable = options.nonRetryable ?? false;
   }
 }
 
@@ -18,7 +25,20 @@ export type NormalizedError = {
   status: number;
   name?: string;
   cause?: unknown;
+  nonRetryable?: boolean;
 };
+
+/**
+ * Typed replacement for the former `"NON_RETRYABLE_PROVIDER_ERROR:"` message
+ * prefix protocol. Keeps the prefix check as a fallback so a CipError thrown
+ * by an older code path is still classified correctly.
+ */
+export function isNonRetryableError(error: unknown): boolean {
+  if (error instanceof CipError) {
+    return error.nonRetryable;
+  }
+  return error instanceof Error && error.message.startsWith("NON_RETRYABLE_PROVIDER_ERROR:");
+}
 
 export function normalizeError(error: unknown, fallback: { errorCode?: string; message?: string; status?: number } = {}): NormalizedError {
   if (error instanceof CipError) {
@@ -28,6 +48,7 @@ export function normalizeError(error: unknown, fallback: { errorCode?: string; m
       status: error.status,
       name: error.name,
       cause: error.cause,
+      nonRetryable: error.nonRetryable,
     };
   }
 

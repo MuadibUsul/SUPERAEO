@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
-import { getPrisma, isDatabaseConfigured } from "@/server/db";
-import { getProject } from "@/server/data/projects";
+import { requireProjectAccess } from "@/server/auth/api-access";
+import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { normalizeDomain } from "@/server/utils/domain";
 import { createCompetitorSchema } from "@/server/validation/projects";
@@ -12,24 +11,11 @@ type CompetitorContext = {
 };
 
 export const GET = withApiTrace<CompetitorContext>({ subsystem: "project", operation: "projects.competitors.list" }, async function GET(_request: Request, { params }: CompetitorContext) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { error: "DATABASE_URL is not configured.", competitors: [] },
-      { status: 503 },
-    );
-  }
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId);
 
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   const competitors = await getPrisma().competitor.findMany({
@@ -41,24 +27,11 @@ export const GET = withApiTrace<CompetitorContext>({ subsystem: "project", opera
 });
 
 export const POST = withApiTrace<CompetitorContext>({ subsystem: "project", operation: "projects.competitors.create" }, async function POST(request: Request, { params }: CompetitorContext) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { error: "DATABASE_URL is not configured." },
-      { status: 503 },
-    );
-  }
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId, { write: true });
 
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   const json = await request.json().catch(() => null);
@@ -72,8 +45,7 @@ export const POST = withApiTrace<CompetitorContext>({ subsystem: "project", oper
   }
 
   const input = parsed.data;
-  const prisma = getPrisma();
-  const competitor = await prisma.competitor.create({
+  const competitor = await getPrisma().competitor.create({
     data: {
       projectId,
       name: input.name,

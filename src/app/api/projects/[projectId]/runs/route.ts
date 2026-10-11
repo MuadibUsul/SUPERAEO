@@ -1,36 +1,26 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { platformFromProviderType } from "@/server/ai/platform";
 import { getPrisma, isDatabaseConfigured } from "@/server/db";
-import { getProject } from "@/server/data/projects";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { ensurePrimaryProjectSubject } from "@/server/projects/subject-service";
 import { enqueueAnalysisJob, getQueueNames, isRedisConfigured } from "@/server/queue/client";
 import { createRunRequestSchema } from "@/server/validation/workflow";
 import { modelKeyFromParts } from "@/server/metrics/cip-metrics";
+import { enforceOrgRateLimit, rateLimitBlockedResponse } from "@/server/security/rate-limit";
 
 type Context = {
   params: Promise<{ projectId: string }>;
 };
 
 export const GET = withApiTrace<Context>({ subsystem: "sampling", operation: "runs.list" }, async function GET(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json({ error: "Database is not configured.", runs: [] }, { status: 503 });
-  }
-
   const { projectId } = await params;
-  const projectState = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId);
 
-  if (projectState.status !== "ready" || !projectState.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   const runs = await getPrisma().samplingRun.findMany({
@@ -43,32 +33,35 @@ export const GET = withApiTrace<Context>({ subsystem: "sampling", operation: "ru
 });
 
 export const POST = withApiTrace<Context>({ subsystem: "sampling", operation: "runs.create" }, async function POST(request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "Database is not configured." }, { status: 503 });
   }
 
   const { projectId } = await params;
-  const projectState = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId, { write: true });
 
-  if (projectState.status !== "ready" || !projectState.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   const json = await request.json().catch(() => ({}));
-  const parsed = createRunRequestSchema.safeParse(json);
+  const parsed = createRunRequestSchema.safeParse(json);  const limited = await enforceOrgRateLimit(access.session, {
+    namespace: "ai:runs-create",
+    limit: 30,
+    windowMs: 60 * 60_000,
+  });
+  if (!limited.allowed) {
+    return rateLimitBlockedResponse(limited, "Too many sampling runs. Please wait a moment.");
+  }
+
+
 
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid run payload.", details: parsed.error.flatten() }, { status: 400 });
   }
 
   const prisma = getPrisma();
-  const subject = await ensurePrimaryProjectSubject(projectState.data);
+  const subject = await ensurePrimaryProjectSubject(access.project);
   let modelMatrix: Awaited<ReturnType<typeof validateModelMatrix>> = [];
   try {
     modelMatrix = parsed.data.modelMatrix ? await validateModelMatrix(parsed.data.modelMatrix) : [];
@@ -131,9 +124,9 @@ export const POST = withApiTrace<Context>({ subsystem: "sampling", operation: "r
       jobId: run.id,
       projectId,
       runId: run.id,
-      organizationId: projectState.data.organizationId,
+      organizationId: access.project.organizationId,
       subjectId: subject.id,
-      requestedByUserId: auth.session.user.id,
+      requestedByUserId: access.session.user.id,
       samplingStrategy: run.samplingStrategy,
       traceId,
     },

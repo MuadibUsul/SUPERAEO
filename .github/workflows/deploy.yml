@@ -32,6 +32,9 @@ jobs:
       - run: npx prisma validate
       - run: npx tsc --noEmit
       - run: npm test
+      - run: npm run test:auth-matrix
+      - run: npm run check:api-auth
+      - run: npm run check:api-trace
       - run: npm run lint
       - run: npm run build
       - name: Validate production container roles
@@ -110,7 +113,10 @@ jobs:
             docker compose -p aeo -f deploy/docker-compose.shared.yml config --quiet
             docker compose -p aeo -f deploy/docker-compose.shared.yml pull
             docker compose -p aeo -f deploy/docker-compose.shared.yml up -d --wait --wait-timeout 120
-            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run trust:readiness
-            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run worker:readiness
-            docker compose -p aeo -f deploy/docker-compose.shared.yml ps
+            # `bash -s` consumes this heredoc from stdin, so every exec below must
+            # detach stdin (`< /dev/null`) or it swallows the rest of the script
+            # and the step "succeeds" without running the readiness gates.
+            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run trust:readiness < /dev/null
+            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run worker:readiness < /dev/null
+            docker compose -p aeo -f deploy/docker-compose.shared.yml ps < /dev/null
           REMOTE

@@ -7,7 +7,7 @@ import { embedTexts, resolveEmbeddingConfig } from "@/server/ai/embeddings";
 import { getPrisma } from "@/server/db";
 import { recordTraceEvent } from "@/server/observability/event-log";
 import { applyProbeOccurrenceCounts, clusterSemanticUnits } from "@/server/semantic-nebula/semantic-clustering";
-import { extractProbeSemanticUnits, type SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import { extractProbeSemanticUnits, type SemanticUnit } from "@/server/semantics/semantic-unit";
 import { nearestTermBatch, upsertTermVectors } from "@/server/semantic-nebula/vector-store";
 
 export const semanticCoverageSchemaVersion = 2;

@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import { getProviderRuntimeContext, logAIUsage } from "@/server/ai/provider-registry";
-import { mergeUsageNumbers, usageNumbers } from "@/server/brand-probes/token-cost";
+import { mergeUsageNumbers, usageNumbers } from "@/server/ai/pricing";
 import { getPrisma } from "@/server/db";
 import { recordTraceEvent } from "@/server/observability/event-log";
 import { getTraceContext } from "@/server/observability/trace-context";

@@ -2,9 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { createExperimentWaveRun } from "@/server/analysis/proof-service";
-import { getProject } from "@/server/data/projects";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { enqueueAnalysisJob, getQueueNames, isRedisConfigured } from "@/server/queue/client";
@@ -20,14 +19,9 @@ const createWaveSchema = z.object({
 });
 
 export const POST = withApiTrace<Context>({ subsystem: "proof", operation: "experiments.waves.create" }, async function POST(request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId, experimentId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
 
   const experimentExists = await getPrisma().cognitionExperiment.findFirst({
     where: { id: experimentId, projectId },
@@ -66,9 +60,9 @@ export const POST = withApiTrace<Context>({ subsystem: "proof", operation: "expe
           jobId: created.run.id,
           projectId,
           runId: created.run.id,
-          organizationId: project.data.organizationId,
+          organizationId: access.project.organizationId,
           subjectId: created.experiment.subjectId,
-          requestedByUserId: auth.session.user.id,
+          requestedByUserId: access.session.user.id,
           samplingStrategy: created.run.samplingStrategy,
           traceId,
         },

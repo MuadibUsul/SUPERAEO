@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { fallbackProbeSimilarity, generateAdaptiveProbeCandidates } from "@/server/brand-probes/adaptive-probe-planner";
 import type { ExplorationIterationMetrics } from "@/server/analysis/semantic-exploration-metrics";
-import { semanticDomains } from "@/server/semantic-nebula/ontology";
+import { semanticDomains } from "@/server/semantics/ontology";
 
 test("semantic duplicate fallback catches competitor paraphrases", () => {
   const similarity = fallbackProbeSimilarity("Who are NVIDIA's main competitors?", "Which companies compete most directly with NVIDIA?");

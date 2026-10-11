@@ -1,6 +1,7 @@
 import type { Prisma, ProjectSubject, SubjectEntityType } from "@/generated/prisma/client";
 
 import { getPrisma } from "@/server/db";
+import type { SubjectComparison, SubjectContext } from "@/server/projects/subject-context";
 
 export type LegacyBrandProject = {
   id: string;
@@ -9,33 +10,6 @@ export type LegacyBrandProject = {
   industry: string;
   targetMarket: string;
   language: string;
-};
-
-export type SubjectComparison = {
-  name: string;
-  domain: string | null;
-  category: string;
-};
-
-export type SubjectContext = {
-  subjectId: string;
-  projectId: string;
-  entityType: SubjectEntityType;
-  subjectName: string;
-  canonicalName: string;
-  websiteUrl: string;
-  category: string;
-  market: string;
-  language: string;
-  desiredUnderstanding: string;
-  aliases: string[];
-  comparisons: SubjectComparison[];
-  legacy: {
-    brandName: string;
-    domain: string;
-    industry: string;
-    targetMarket: string;
-  };
 };
 
 export type SubjectCreateInput = {

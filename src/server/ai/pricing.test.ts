@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { allocateUsageAcrossProbes, mergeUsageNumbers, usageNumbers } from "@/server/brand-probes/token-cost";
+import { allocateUsageAcrossProbes, mergeUsageNumbers, usageNumbers } from "@/server/ai/pricing";
 
 test("estimates USD cost and allocates micro-batch usage once across probes", () => {
   const previousInput = process.env.SEMANTIC_EXPLORATION_INPUT_COST_PER_MILLION;

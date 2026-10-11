@@ -2,9 +2,9 @@ import type { Prisma, SubjectEntityType } from "@/generated/prisma/client";
 
 import { calculateExplorationMetrics, coverageGaps, evaluateSaturation, type ExplorationIterationMetrics } from "@/server/analysis/semantic-exploration-metrics";
 import { getPrisma } from "@/server/db";
-import { legacyTermDomain, semanticDomains, type SemanticDomain } from "@/server/semantic-nebula/ontology";
+import { legacyTermDomain, semanticDomains, type SemanticDomain } from "@/server/semantics/ontology";
 import { applyProbeOccurrenceCounts, clusterSemanticUnits } from "@/server/semantic-nebula/semantic-clustering";
-import { buildSemanticUnit, type SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import { buildSemanticUnit, type SemanticUnit } from "@/server/semantics/semantic-unit";
 
 export async function createSemanticCoverageSnapshot(projectId: string) {
   const prisma = getPrisma();

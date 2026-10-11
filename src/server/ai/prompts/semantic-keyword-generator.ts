@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { SubjectContext } from "@/server/projects/subject-service";
+import type { SubjectContext } from "@/server/projects/subject-context";
 
 export const semanticKeywordPromptVersion = "2026-06-11.v1";
 

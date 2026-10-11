@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { applyProbeOccurrenceCounts, clusterSemanticUnits } from "@/server/semantic-nebula/semantic-clustering";
 import { buildStructuredSemanticNebula } from "@/server/semantic-nebula/structured-nebula-builder";
-import { extractProbeSemanticUnits } from "@/server/semantic-nebula/semantic-unit";
+import { extractProbeSemanticUnits } from "@/server/semantics/semantic-unit";
 
 test("structured units and predicates become traceable nebula nodes and relation edges", () => {
   const units = extractProbeSemanticUnits({

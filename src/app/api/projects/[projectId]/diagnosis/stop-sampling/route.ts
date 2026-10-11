@@ -1,8 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
-import { getProject } from "@/server/data/projects";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { recordTraceEvent } from "@/server/observability/event-log";
@@ -10,12 +9,9 @@ import { recordTraceEvent } from "@/server/observability/event-log";
 type Context = { params: Promise<{ projectId: string }> };
 
 export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "diagnosis.stop_sampling" }, async function POST(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
 
   const prisma = getPrisma();
   const job = await prisma.analysisJob.findFirst({

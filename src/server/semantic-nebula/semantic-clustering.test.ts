@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { applyProbeOccurrenceCounts, clusterSemanticUnits } from "@/server/semantic-nebula/semantic-clustering";
-import { buildSemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import { buildSemanticUnit } from "@/server/semantics/semantic-unit";
 
 function unit(label: string, probeId: string) {
   return buildSemanticUnit({ domain: "ENTITY", type: "CONCEPT", canonicalLabel: label, surfaceForm: label }, { projectId: "p", subjectId: "s", probeId, responseId: `r-${probeId}`, runId: "run", model: `m-${probeId}` });

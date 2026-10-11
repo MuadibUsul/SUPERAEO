@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { defaultSaturationConfig, estimateChao1, evaluateSaturation, type ExplorationIterationMetrics } from "@/server/analysis/semantic-exploration-metrics";
-import { semanticDomains } from "@/server/semantic-nebula/ontology";
+import { semanticDomains } from "@/server/semantics/ontology";
 
 test("Chao1 handles no clusters, one cluster, f1/f2, and f2=0", () => {
   assert.deepEqual(estimateChao1([]), { observedClusters: 0, estimatedClusters: 0, f1: 0, f2: 0, estimatedCoverage: 0 });

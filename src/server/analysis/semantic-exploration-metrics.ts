@@ -1,6 +1,6 @@
-import { ontologyProfile, semanticDomains, type SemanticDomain } from "@/server/semantic-nebula/ontology";
+import { ontologyProfile, semanticDomains, type SemanticDomain } from "@/server/semantics/ontology";
 import type { SemanticCluster } from "@/server/semantic-nebula/semantic-clustering";
-import type { SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import type { SemanticUnit } from "@/server/semantics/semantic-unit";
 import type { SubjectEntityType } from "@/generated/prisma/client";
 
 export type NoveltyMetrics = {

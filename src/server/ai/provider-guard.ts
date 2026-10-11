@@ -1,6 +1,6 @@
 import type { AIProvider } from "@/generated/prisma/client";
 
-import { usageNumbers } from "@/server/brand-probes/token-cost";
+import { usageNumbers } from "@/server/ai/pricing";
 import { getPrisma } from "@/server/db";
 import { connectedControlRedis } from "@/server/redis-control";
 import { enforceRateLimit } from "@/server/security/rate-limit";

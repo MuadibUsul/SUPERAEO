@@ -7,7 +7,7 @@ import { clusterBaselineUnits, semanticUnitsFromResponses } from "@/server/seman
 import { attachEntityVectorPositions, buildEntityVectorSpace } from "@/server/semantic-nebula/entity-vector-space";
 import type { SemanticCluster } from "@/server/semantic-nebula/semantic-clustering";
 import { buildStructuredSemanticNebula, type StructuredSemanticEvidence } from "@/server/semantic-nebula/structured-nebula-builder";
-import type { SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import type { SemanticUnit } from "@/server/semantics/semantic-unit";
 import { nebulaScopes, type NebulaScope } from "@/server/semantic-nebula/types";
 
 export async function getLatestSemanticNebulaSnapshots(input: {

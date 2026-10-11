@@ -2,7 +2,7 @@ import type { SubjectEntityType } from "@/generated/prisma/client";
 
 import { getNebulaScopeDefinition } from "@/server/semantic-nebula/nebula-registry";
 import type { SemanticCluster } from "@/server/semantic-nebula/semantic-clustering";
-import type { SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
+import type { SemanticUnit } from "@/server/semantics/semantic-unit";
 import {
   semanticNebulaVersion,
   semanticNebulaNodePolicy,

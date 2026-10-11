@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
-import { getPrisma, isDatabaseConfigured } from "@/server/db";
-import { getProject } from "@/server/data/projects";
+import { requireProjectAccess } from "@/server/auth/api-access";
+import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 
 type CompetitorItemContext = {
@@ -13,24 +12,11 @@ export const DELETE = withApiTrace<CompetitorItemContext>({ subsystem: "project"
   _request: Request,
   { params }: CompetitorItemContext,
 ) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { error: "DATABASE_URL is not configured." },
-      { status: 503 },
-    );
-  }
-
   const { projectId, competitorId } = await params;
-  const project = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId, { write: true });
 
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   await getPrisma().competitor.deleteMany({

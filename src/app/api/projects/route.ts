@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireApiSession } from "@/server/auth/session";
+import { requireWriteSession } from "@/server/auth/api-access";
 import { isDatabaseConfigured } from "@/server/db";
 import { listProjects } from "@/server/data/projects";
 import { withApiTrace } from "@/server/observability/api-wrapper";
@@ -17,7 +18,6 @@ export const GET = withApiTrace({ subsystem: "project", operation: "projects.lis
   }
 
   const state = await listProjects(auth.session);
-
   if (state.status !== "ready") {
     return NextResponse.json(
       { error: state.message, projects: [] },
@@ -29,7 +29,7 @@ export const GET = withApiTrace({ subsystem: "project", operation: "projects.lis
 });
 
 export const POST = withApiTrace({ subsystem: "project", operation: "projects.create" }, async function POST(request: Request) {
-  const auth = await requireApiSession();
+  const auth = await requireWriteSession();
 
   if (!auth.ok) {
     return auth.response;

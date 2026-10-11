@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { canWriteCustomerData } from "@/server/auth/roles";
 import { writeAuditLog } from "@/server/audit/log";
-import { requireApiSession } from "@/server/auth/session";
-import { getPrisma, isDatabaseConfigured } from "@/server/db";
-import { getProject } from "@/server/data/projects";
+import { requireProjectAccess } from "@/server/auth/api-access";
+import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { syncPrimaryBrandSubject } from "@/server/projects/subject-service";
 import { normalizeDomain } from "@/server/utils/domain";
@@ -15,47 +13,27 @@ type ProjectContext = {
 };
 
 export const GET = withApiTrace<ProjectContext>({ subsystem: "project", operation: "projects.get" }, async function GET(_request: Request, { params }: ProjectContext) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
   const { projectId } = await params;
-  const state = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId);
 
-  if (state.status !== "ready") {
-    return NextResponse.json(
-      { error: state.message },
-      { status: state.status === "not-configured" ? 503 : 500 },
-    );
-  }
-
-  if (!state.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   return NextResponse.json({
-    project: state.data,
-    competitors: state.data.competitors,
+    project: access.project,
+    competitors: access.project.competitors,
   });
 });
 
 export const PATCH = withApiTrace<ProjectContext>({ subsystem: "project", operation: "projects.update" }, async function PATCH(request: Request, { params }: ProjectContext) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { error: "DATABASE_URL is not configured." },
-      { status: 503 },
-    );
-  }
-
   const { projectId } = await params;
+  const access = await requireProjectAccess(projectId, { write: true });
+
+  if (!access.ok) {
+    return access.response;
+  }
+
   const json = await request.json().catch(() => null);
   const parsed = updateProjectSchema.safeParse(json);
 
@@ -67,14 +45,7 @@ export const PATCH = withApiTrace<ProjectContext>({ subsystem: "project", operat
   }
 
   const input = parsed.data;
-  const prisma = getPrisma();
-  const existing = await getProject(projectId, auth.session);
-
-  if (existing.status !== "ready" || !existing.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
-
-  const project = await prisma.project.update({
+  const project = await getPrisma().project.update({
     where: { id: projectId },
     data: {
       name: input.name,
@@ -100,35 +71,18 @@ export const PATCH = withApiTrace<ProjectContext>({ subsystem: "project", operat
 });
 
 export const DELETE = withApiTrace<ProjectContext>({ subsystem: "project", operation: "projects.delete" }, async function DELETE(_request: Request, { params }: ProjectContext) {
-  const auth = await requireApiSession();
-
-  if (!auth.ok) {
-    return auth.response;
-  }
-
-  if (!canWriteCustomerData(auth.session.role)) {
-    return NextResponse.json({ error: "Project delete permission required." }, { status: 403 });
-  }
-
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json(
-      { error: "DATABASE_URL is not configured." },
-      { status: 503 },
-    );
-  }
-
   const { projectId } = await params;
-  const existing = await getProject(projectId, auth.session);
+  const access = await requireProjectAccess(projectId, { write: true });
 
-  if (existing.status !== "ready" || !existing.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!access.ok) {
+    return access.response;
   }
 
   await getPrisma().project.update({
     where: { id: projectId },
     data: { deletedAt: new Date() },
   });
-  await writeAuditLog({ actorUserId: auth.session.user.id, organizationId: existing.data.organizationId ?? undefined, action: "project.access_disabled", targetType: "Project", targetId: projectId, metadata: { purgeAfterDays: 30 } });
+  await writeAuditLog({ actorUserId: access.session.user.id, organizationId: access.project.organizationId ?? undefined, action: "project.access_disabled", targetType: "Project", targetId: projectId, metadata: { purgeAfterDays: 30 } });
 
   return NextResponse.json({
     ok: true,

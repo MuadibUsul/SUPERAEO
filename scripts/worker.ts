@@ -6,7 +6,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/server/db";
 import { runFullDiagnosis } from "@/server/diagnosis/diagnosis-service";
 import { runBrandProbeRun } from "@/server/brand-probes/probe-runner";
-import { normalizeError } from "@/server/observability/errors";
+import { mergeAnalysisJobResult } from "@/server/jobs/stage";
+import { isNonRetryableError, normalizeError } from "@/server/observability/errors";
 import { recordTraceEvent } from "@/server/observability/event-log";
 import { withJobTrace } from "@/server/observability/job-wrapper";
 import { generateLongTailOpportunitySnapshot, buildQuestionTerritorySnapshot } from "@/server/opportunity/opportunity-service";
@@ -71,9 +72,16 @@ const samplingWorker = new Worker(
         },
         () => executeSamplingRun(payload.runId, payload.requestedByUserId),
       );
+      // Merge instead of overwrite: executeSamplingRun may have written stage
+      // history to this job's result while it was running.
+      await mergeAnalysisJobResult({
+        analysisJobId: analysisJob?.id,
+        queueJobId: job.id,
+        patch: { runId: run.id, status: run.status },
+      });
       await prisma.analysisJob.updateMany({
         where: { queueJobId: job.id },
-        data: { status: "completed", completedAt: new Date(), result: { runId: run.id, status: run.status } },
+        data: { status: "completed", completedAt: new Date() },
       });
       return run;
     } catch (error) {
@@ -103,8 +111,8 @@ const samplingWorker = new Worker(
         analysisJobId: analysisJob?.id,
         metadata: { queueName: job.queueName, queueJobId: job.id },
       });
-      if (error instanceof Error && error.message.startsWith("NON_RETRYABLE_PROVIDER_ERROR:")) {
-        throw new UnrecoverableError(error.message);
+      if (isNonRetryableError(error)) {
+        throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
       }
       throw error;
     }
@@ -184,17 +192,14 @@ const semanticWorker = new Worker(
         },
       );
 
-      const latestAnalysisJob = analysisJob
-        ? await prisma.analysisJob.findUnique({ where: { id: analysisJob.id } })
-        : analysisJob;
-
+      await mergeAnalysisJobResult({
+        analysisJobId: analysisJob?.id,
+        queueJobId: job.id,
+        patch: { output: summarizeWorkerOutput(result) },
+      });
       await prisma.analysisJob.updateMany({
         where: { queueJobId: job.id },
-        data: {
-          status: "completed",
-          completedAt: new Date(),
-          result: mergeResult(latestAnalysisJob?.result, { output: summarizeWorkerOutput(result) }) as Prisma.InputJsonValue,
-        },
+        data: { status: "completed", completedAt: new Date() },
       });
       return result;
     } catch (error) {
@@ -224,8 +229,8 @@ const semanticWorker = new Worker(
         analysisJobId: analysisJob?.id,
         metadata: { queueName: job.queueName, queueJobId: job.id },
       });
-      if (error instanceof Error && error.message.startsWith("NON_RETRYABLE_PROVIDER_ERROR:")) {
-        throw new UnrecoverableError(error.message);
+      if (isNonRetryableError(error)) {
+        throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
       }
       throw error;
     }
@@ -254,13 +259,6 @@ startHeartbeat();
 
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 process.once("SIGINT", () => void shutdown("SIGINT"));
-
-function mergeResult(current: unknown, patch: Record<string, unknown>) {
-  return {
-    ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}),
-    ...patch,
-  };
-}
 
 function summarizeWorkerOutput(result: unknown) {
   if (Array.isArray(result)) {

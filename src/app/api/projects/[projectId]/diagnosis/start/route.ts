@@ -3,33 +3,40 @@ import type { Prisma } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
 
 import { normalizeLocale } from "@/i18n/config";
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { auditQuotaMessage, reserveDiagnosisAudit } from "@/server/billing/usage-service";
-import { getProject } from "@/server/data/projects";
 import { getPrisma, isDatabaseConfigured } from "@/server/db";
 import { runFullDiagnosis } from "@/server/diagnosis/diagnosis-service";
+import { mergeAnalysisJobResult } from "@/server/jobs/stage";
 import { normalizeError } from "@/server/observability/errors";
 import { withJobTrace } from "@/server/observability/job-wrapper";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import { enqueueReservedAnalysisJob, getQueue, getQueueNames, isKnownQueueName, isRedisConfigured } from "@/server/queue/client";
 import { getWorkerHealth, isWorkerVersionCompatible, WORKER_PROTOCOL_VERSION } from "@/server/queue/worker-health";
+import { enforceOrgRateLimit, rateLimitBlockedResponse } from "@/server/security/rate-limit";
 
 type Context = {
   params: Promise<{ projectId: string }>;
 };
 
 export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "diagnosis.start" }, async function POST(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   if (!isDatabaseConfigured()) {
     return NextResponse.json({ error: "Database is not configured." }, { status: 503 });
   }
 
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
+
+  // A diagnosis is the most expensive authenticated action in the product; the
+  // org bucket throttles accidental double-clicks as well as scripted abuse.
+  const limited = await enforceOrgRateLimit(access.session, {
+    namespace: "ai:diagnosis-start",
+    limit: 10,
+    windowMs: 60 * 60_000,
+  });
+  if (!limited.allowed) {
+    return rateLimitBlockedResponse(limited, "Too many diagnosis starts for this organization. Please wait before retrying.");
   }
 
   // In production a long-running diagnosis must run on a durable queue. Falling
@@ -53,18 +60,18 @@ export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "
     );
   }
   const shouldRunInline = !redisConfigured || (!workerCompatible && process.env.NODE_ENV !== "production");
-  if (!project.data.organizationId) {
+  if (!access.project.organizationId) {
     return NextResponse.json({ error: "Project is not assigned to an organization." }, { status: 409 });
   }
 
   const traceId = randomUUID();
   const payload = {
     projectId,
-    requestedByUserId: auth.session.user.id,
+    requestedByUserId: access.session.user.id,
     traceId,
   } satisfies Prisma.InputJsonObject;
   const reservation = await reserveDiagnosisAudit({
-    organizationId: project.data.organizationId,
+    organizationId: access.project.organizationId,
     projectId,
     queueName: getQueueNames().semanticIntelligence,
     traceId,
@@ -75,8 +82,18 @@ export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "
     return NextResponse.json({ error: "Organization not found." }, { status: 409 });
   }
 
+  if (reservation.status === "organization_busy") {
+    return NextResponse.json(
+      {
+        error: "Another audit in this organization is already running. One active audit per organization.",
+        activeProjectId: reservation.job.projectId,
+      },
+      { status: 409 },
+    );
+  }
+
   if (reservation.status === "denied") {
-    const locale = normalizeLocale(auth.session.user.preferredLocale ?? "en");
+    const locale = normalizeLocale(access.session.user.preferredLocale ?? "en");
     return NextResponse.json(
       {
         error: auditQuotaMessage(reservation, locale),
@@ -96,7 +113,7 @@ export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "
       void runLocalDiagnosisJob({
         analysisJobId: activeJob.id,
         projectId,
-        requestedByUserId: auth.session.user.id,
+        requestedByUserId: access.session.user.id,
         traceId: activeJob.traceId,
       });
     }
@@ -125,7 +142,7 @@ export const POST = withApiTrace<Context>({ subsystem: "diagnosis", operation: "
     void runLocalDiagnosisJob({
       analysisJobId: job.analysisJob.id,
       projectId,
-      requestedByUserId: auth.session.user.id,
+      requestedByUserId: access.session.user.id,
       traceId,
     });
   }
@@ -165,13 +182,6 @@ async function removeQueuedRedisJob(job: { queueName: string; queueJobId: string
   return false;
 }
 
-function mergeResult(current: unknown, patch: Record<string, unknown>) {
-  return {
-    ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}),
-    ...patch,
-  };
-}
-
 async function runLocalDiagnosisJob(input: {
   analysisJobId: string;
   projectId: string;
@@ -201,14 +211,13 @@ async function runLocalDiagnosisJob(input: {
           analysisJobId: input.analysisJobId,
         }),
     );
-    const latestJob = await prisma.analysisJob.findUnique({ where: { id: input.analysisJobId } });
+    await mergeAnalysisJobResult({
+      analysisJobId: input.analysisJobId,
+      patch: { output: result as Prisma.InputJsonValue },
+    });
     await prisma.analysisJob.update({
       where: { id: input.analysisJobId },
-      data: {
-        status: "completed",
-        completedAt: new Date(),
-        result: mergeResult(latestJob?.result, { output: result }) as Prisma.InputJsonValue,
-      },
+      data: { status: "completed", completedAt: new Date() },
     });
   } catch (error) {
     const normalized = normalizeError(error, {

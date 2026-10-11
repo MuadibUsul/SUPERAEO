@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { projectAccessWhere } from "@/server/auth/organizations";
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess, requireWriteSession } from "@/server/auth/api-access";
 import { createBrandProbeRun } from "@/server/brand-probes/brand-probe-service";
 import { enqueueAnalysisJob, getQueueNames } from "@/server/queue/client";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
+import { enforceOrgRateLimit, rateLimitBlockedResponse } from "@/server/security/rate-limit";
 
 const createProbeRunSchema = z.object({
   projectId: z.string().optional(),
@@ -31,21 +31,29 @@ const createProbeRunSchema = z.object({
 });
 
 export const POST = withApiTrace({ subsystem: "brand_probe", operation: "probe_runs.create" }, async function POST(request: Request) {
-  const auth = await requireApiSession();
+  // Probe runs spend provider tokens regardless of whether they are attached to
+  // a project, so every caller needs the customer write role.
+  const auth = await requireWriteSession();
   if (!auth.ok) return auth.response;
+
+  const limited = await enforceOrgRateLimit(auth.session, {
+    namespace: "ai:probe-runs",
+    limit: 10,
+    windowMs: 60 * 60_000,
+  });
+  if (!limited.allowed) {
+    return rateLimitBlockedResponse(limited, "Too many probe runs for this organization. Please wait before retrying.");
+  }
 
   const body = await request.json().catch(() => null);
   const parsed = createProbeRunSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.message }, { status: 400 });
+    return NextResponse.json({ error: "Invalid probe run payload.", details: parsed.error.flatten() }, { status: 400 });
   }
 
   if (parsed.data.projectId) {
-    const project = await getPrisma().project.findFirst({
-      where: { id: parsed.data.projectId, ...projectAccessWhere(auth.session) },
-      select: { id: true },
-    });
-    if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    const access = await requireProjectAccess(parsed.data.projectId, { write: true });
+    if (!access.ok) return access.response;
   }
 
   const result = await createBrandProbeRun(

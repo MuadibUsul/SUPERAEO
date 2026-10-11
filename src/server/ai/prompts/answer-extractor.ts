@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { SubjectContext } from "@/server/projects/subject-service";
-import { semanticUnitInputSchema } from "@/server/semantic-nebula/semantic-unit";
+import type { SubjectContext } from "@/server/projects/subject-context";
+import { semanticUnitInputSchema } from "@/server/semantics/semantic-unit";
 
 export const answerExtractorPromptVersion = "2026-08-24.v4";
 

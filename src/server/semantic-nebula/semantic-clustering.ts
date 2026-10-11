@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { semanticUnitKey, type SemanticUnit } from "@/server/semantic-nebula/semantic-unit";
-import type { SemanticDomain } from "@/server/semantic-nebula/ontology";
+import { semanticUnitKey, type SemanticUnit } from "@/server/semantics/semantic-unit";
+import type { SemanticDomain } from "@/server/semantics/ontology";
 
 export type SemanticCluster = {
   id: string;

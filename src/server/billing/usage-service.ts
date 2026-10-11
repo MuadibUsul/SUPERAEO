@@ -2,7 +2,7 @@
  * Usage & quota — turns plan limits into live, enforceable numbers.
  */
 import type { Locale } from "@/i18n/config";
-import type { Prisma } from "@/generated/prisma/client";
+import type { AnalysisJobStatus, Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/server/db";
 import { applyLimitOverrides, getPlan, type PlanLimits } from "@/server/billing/plans";
 
@@ -94,6 +94,7 @@ export type QuotaCheck = { allowed: true } | { allowed: false; limit: number; us
 export type DiagnosisReservation =
   | { status: "reserved"; job: Awaited<ReturnType<typeof createDiagnosisJob>> }
   | { status: "existing"; job: Awaited<ReturnType<typeof createDiagnosisJob>> }
+  | { status: "organization_busy"; job: { projectId: string | null } }
   | { status: "denied"; limit: number; used: number }
   | { status: "organization_missing" };
 
@@ -109,6 +110,11 @@ type DiagnosisReservationInput = {
  * Atomically reserves one monthly audit slot and creates its durable job.
  * The advisory transaction lock serializes requests for the same organization,
  * so two browser tabs cannot both observe the last available slot.
+ *
+ * Active-run detection is organization-wide: AI sampling spends provider money
+ * regardless of which project it targets, so one org runs a single diagnosis at
+ * a time. A job on the same project returns "existing" (the caller resumes it);
+ * a job on a sibling project returns "organization_busy".
  */
 export async function reserveDiagnosisAudit(input: DiagnosisReservationInput): Promise<DiagnosisReservation> {
   const prisma = getPrisma();
@@ -119,15 +125,27 @@ export async function reserveDiagnosisAudit(input: DiagnosisReservationInput): P
     const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
     if (!organization) return { status: "organization_missing" };
 
-    const activeJob = await tx.analysisJob.findFirst({
+    const activeStatuses = ["queued", "running", "retrying"] as AnalysisJobStatus[];
+    const sameProjectJob = await tx.analysisJob.findFirst({
       where: {
         projectId: input.projectId,
         jobType: "full_diagnosis",
-        status: { in: ["queued", "running", "retrying"] },
+        status: { in: activeStatuses },
       },
       orderBy: { createdAt: "desc" },
     });
-    if (activeJob) return { status: "existing", job: activeJob };
+    if (sameProjectJob) return { status: "existing", job: sameProjectJob };
+
+    const orgActiveJob = await tx.analysisJob.findFirst({
+      where: {
+        jobType: "full_diagnosis",
+        status: { in: activeStatuses },
+        project: { organizationId: input.organizationId, deletedAt: null },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { projectId: true },
+    });
+    if (orgActiveJob) return { status: "organization_busy", job: orgActiveJob };
 
     const monthStart = startOfMonthUtc();
     const limit = applyLimitOverrides(getPlan(organization.plan).limits, organization.quotaOverrides).auditsPerMonth;

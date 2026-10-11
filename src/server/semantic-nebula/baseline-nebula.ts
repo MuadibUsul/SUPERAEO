@@ -11,7 +11,7 @@
  */
 import { isRecord, numberOrDefault } from "@/server/utils/coerce";
 import { clusterSemanticUnits, type SemanticCluster } from "@/server/semantic-nebula/semantic-clustering";
-import { extractProbeSemanticUnits, type SemanticUnit, type SemanticUnitInput } from "@/server/semantic-nebula/semantic-unit";
+import { extractProbeSemanticUnits, type SemanticUnit, type SemanticUnitInput } from "@/server/semantics/semantic-unit";
 
 /** The slice of an AIResponse + its answer_extraction result this needs. */
 export type BaselineUnitResponse = {

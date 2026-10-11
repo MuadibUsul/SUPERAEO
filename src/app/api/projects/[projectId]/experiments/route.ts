@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { requireApiSession } from "@/server/auth/session";
+import { requireProjectAccess } from "@/server/auth/api-access";
 import { createCognitionExperiment, listExperimentSummaries } from "@/server/analysis/proof-service";
-import { getProject } from "@/server/data/projects";
 import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 
@@ -30,27 +29,17 @@ const createExperimentSchema = z.object({
 });
 
 export const GET = withApiTrace<Context>({ subsystem: "proof", operation: "experiments.list" }, async function GET(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId);
+  if (!access.ok) return access.response;
 
   return NextResponse.json({ experiments: await listExperimentSummaries(projectId) });
 });
 
 export const POST = withApiTrace<Context>({ subsystem: "proof", operation: "experiments.create" }, async function POST(request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
 
   const json = await request.json().catch(() => ({}));
   const parsed = createExperimentSchema.safeParse(json);
@@ -58,7 +47,7 @@ export const POST = withApiTrace<Context>({ subsystem: "proof", operation: "expe
     return NextResponse.json({ error: "Invalid experiment payload.", details: parsed.error.flatten() }, { status: 400 });
   }
 
-  const subject = project.data.subjects[0] ?? null;
+  const subject = access.project.subjects[0] ?? null;
   const queryIds = parsed.data.queryIds?.length
     ? parsed.data.queryIds
     : (

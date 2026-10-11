@@ -6,7 +6,10 @@ const PLACEHOLDER_DATABASE_MARKERS = [
   "localhost:5432/mydb",
 ];
 
-let prisma: PrismaClient | null = null;
+// Next.js dev-mode hot reloads re-evaluate module scopes; without the global
+// cache each reload built a new PrismaClient and leaked its Postgres
+// connections until the pool ran dry.
+const globalForPrisma = globalThis as unknown as { __cipPrisma?: PrismaClient };
 
 export function isDatabaseConfigured() {
   const url = process.env.DATABASE_URL;
@@ -24,15 +27,15 @@ export function getPrisma() {
     );
   }
 
-  if (!prisma) {
-    prisma = new PrismaClient({
+  if (!globalForPrisma.__cipPrisma) {
+    globalForPrisma.__cipPrisma = new PrismaClient({
       adapter: new PrismaPg({
         connectionString: process.env.DATABASE_URL!,
       }),
     });
   }
 
-  return prisma;
+  return globalForPrisma.__cipPrisma;
 }
 
 export type DataState<T> =

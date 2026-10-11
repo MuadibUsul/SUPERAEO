@@ -41,6 +41,25 @@ export async function createBrandProbeRun(input: BrandProbeRunCreateInput, sessi
     return { ok: false as const, status: 404, error: "Project was not found." };
   }
 
+  // Probe runs are the heaviest spend in the product (up to 1000+ provider
+  // calls per run); the org-wide single-active lock keeps concurrent runs from
+  // stacking token burn and throttling each other into retry loops.
+  const activeRun = await getPrisma().brandProbeRun.findFirst({
+    where: {
+      status: { in: ["queued", "running", "retrying"] },
+      project: { organizationId: project.organizationId, deletedAt: null },
+    },
+    select: { id: true, projectId: true },
+  });
+  if (activeRun) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "Another probe run in this organization is already running. One active probe run per organization.",
+      activeRunId: activeRun.id,
+    };
+  }
+
   return persistBrandProbeRun(project, input);
 }
 

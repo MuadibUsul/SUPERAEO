@@ -1,30 +1,24 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
-import { requireApiSession } from "@/server/auth/session";
-import { getProject } from "@/server/data/projects";
-import { getPrisma, isDatabaseConfigured } from "@/server/db";
+import { requireProjectAccess } from "@/server/auth/api-access";
+import { runAnalysisJobOrInline } from "@/server/jobs/inline-run";
+import { getPrisma } from "@/server/db";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 import {
   buildQuestionTerritorySnapshot,
   getLatestQuestionTerritorySnapshot,
 } from "@/server/opportunity/opportunity-service";
 import { ensurePrimaryProjectSubject } from "@/server/projects/subject-service";
-import { enqueueAnalysisJob, getQueueNames, isRedisConfigured } from "@/server/queue/client";
+import { enforceOrgRateLimit, rateLimitBlockedResponse } from "@/server/security/rate-limit";
 
 type Context = {
   params: Promise<{ projectId: string }>;
 };
 
 export const GET = withApiTrace<Context>({ subsystem: "question_territory", operation: "question_territory.get" }, async function GET(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
-  }
+  const access = await requireProjectAccess(projectId);
+  if (!access.ok) return access.response;
 
   const [snapshot, latestJob] = await Promise.all([
     getLatestQuestionTerritorySnapshot(projectId),
@@ -38,53 +32,40 @@ export const GET = withApiTrace<Context>({ subsystem: "question_territory", oper
 });
 
 export const POST = withApiTrace<Context>({ subsystem: "question_territory", operation: "question_territory.build" }, async function POST(_request: Request, { params }: Context) {
-  const auth = await requireApiSession();
-  if (!auth.ok) return auth.response;
-  if (!isDatabaseConfigured()) {
-    return NextResponse.json({ error: "Database is not configured." }, { status: 503 });
-  }
-
   const { projectId } = await params;
-  const project = await getProject(projectId, auth.session);
-  if (project.status !== "ready" || !project.data) {
-    return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  const access = await requireProjectAccess(projectId, { write: true });
+  if (!access.ok) return access.response;
+
+  const limited = await enforceOrgRateLimit(access.session, {
+    namespace: "ai:question-territory",
+    limit: 20,
+    windowMs: 60 * 60_000,
+  });
+  if (!limited.allowed) {
+    return rateLimitBlockedResponse(limited, "Too many question territory builds. Please wait a moment.");
   }
 
-  const subject = await ensurePrimaryProjectSubject(project.data);
-  const traceId = randomUUID();
-  const job = await enqueueAnalysisJob({
-    queueName: getQueueNames().semanticIntelligence,
+  const subject = await ensurePrimaryProjectSubject(access.project);
+  const outcome = await runAnalysisJobOrInline({
     jobType: "question_territory_build",
     projectId,
-    traceId,
-    payload: {
-      projectId,
-      subjectId: subject.id,
-      requestedByUserId: auth.session.user.id,
-      traceId,
-    },
+    requestedByUserId: access.session.user.id,
+    subjectId: subject.id,
+    run: ({ analysisJobId }) =>
+      buildQuestionTerritorySnapshot({
+        projectId,
+        subjectId: subject.id,
+        analysisJobId,
+      }),
+    resultPatch: (snapshot) => ({ territorySnapshotId: snapshot.id }),
   });
 
-  if (isRedisConfigured()) {
-    return NextResponse.json({ job: job.analysisJob, queued: true, redisQueued: job.redisQueued }, { status: 202 });
+  if (outcome.queued) {
+    return NextResponse.json({ job: outcome.job, queued: true, redisQueued: outcome.redisQueued }, { status: 202 });
   }
 
-  try {
-    const snapshot = await buildQuestionTerritorySnapshot({
-      projectId,
-      subjectId: subject.id,
-      analysisJobId: job.analysisJob.id,
-    });
-    const completedJob = await getPrisma().analysisJob.update({
-      where: { id: job.analysisJob.id },
-      data: { status: "completed", completedAt: new Date(), result: { territorySnapshotId: snapshot.id } },
-    });
-    return NextResponse.json({ snapshot, job: completedJob, queued: false }, { status: 201 });
-  } catch (error) {
-    await getPrisma().analysisJob.update({
-      where: { id: job.analysisJob.id },
-      data: { status: "failed", completedAt: new Date(), error: error instanceof Error ? error.message : "Question territory build failed." },
-    });
-    throw error;
-  }
+  return NextResponse.json(
+    { snapshot: outcome.result, job: outcome.job, queued: false },
+    { status: 201 },
+  );
 });

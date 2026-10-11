@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { NextResponse } from "next/server";
 
 import { connectedControlRedis } from "@/server/redis-control";
+import type { AuthSession } from "@/server/auth/session";
 
 const FIXED_WINDOW_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
@@ -85,4 +87,34 @@ export async function enforceRateLimits(
   );
   const results = await Promise.all(applicable.map(enforceRateLimit));
   return results.find((result): result is Extract<RateLimitResult, { allowed: false }> => !result.allowed) ?? null;
+}
+
+/**
+ * Session-scoped bucket for expensive authenticated endpoints (AI sampling,
+ * generation). Keyed on the active organization — or the user when the caller
+ * has no organization — because an authenticated identity cannot be spoofed
+ * the way forwarded headers can.
+ */
+export async function enforceOrgRateLimit(
+  session: AuthSession,
+  options: { namespace: string; limit: number; windowMs: number },
+) {
+  const identity = session.activeOrganization?.id ?? session.user.id;
+  return enforceRateLimit({
+    namespace: options.namespace,
+    identity: `org:${identity}`,
+    limit: options.limit,
+    windowMs: options.windowMs,
+  });
+}
+
+/** Uniform 429/503 response for rejected buckets. */
+export function rateLimitBlockedResponse(
+  blocked: Extract<RateLimitResult, { allowed: false }>,
+  message = "Too many requests.",
+) {
+  return NextResponse.json(
+    { error: blocked.unavailable ? "Request throttling is temporarily unavailable." : message },
+    { status: blocked.unavailable ? 503 : 429, headers: { "Retry-After": String(blocked.retryAfterSeconds) } },
+  );
 }

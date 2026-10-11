@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NextResponse } from "next/server";
 
-import { CipError, normalizeError } from "@/server/observability/errors";
+import { CipError, isNonRetryableError, normalizeError } from "@/server/observability/errors";
 import { redactSensitiveValue } from "@/server/observability/redaction";
 import { withApiTrace } from "@/server/observability/api-wrapper";
 
@@ -33,7 +33,16 @@ test("normalizes expected and unknown errors", () => {
     status: 403,
     name: "CipError",
     cause: undefined,
+    nonRetryable: false,
   });
+
+  const fatal = new CipError("Bad API key", { errorCode: "PROVIDER_FATAL_ERROR", nonRetryable: true });
+  assert.equal(fatal.nonRetryable, true);
+  assert.equal(normalizeError(fatal).nonRetryable, true);
+  assert.equal(isNonRetryableError(fatal), true);
+  assert.equal(isNonRetryableError(new Error("ordinary failure")), false);
+  // Legacy message-prefix protocol still classifies while callers migrate.
+  assert.equal(isNonRetryableError(new Error("NON_RETRYABLE_PROVIDER_ERROR: bad key")), true);
 
   const unknown = normalizeError("boom");
   assert.equal(unknown.errorCode, "UNKNOWN_ERROR");

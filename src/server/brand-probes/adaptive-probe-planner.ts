@@ -4,7 +4,7 @@ import { probeResponseJsonSchema, type GeneratedProbe, type ProbeQuestionType, t
 import type { ExplorationIterationMetrics } from "@/server/analysis/semantic-exploration-metrics";
 import { coverageGaps } from "@/server/analysis/semantic-exploration-metrics";
 import { cosineSimilarity, lexicalVector } from "@/server/semantic-nebula/semantic-clustering";
-import type { SemanticDomain } from "@/server/semantic-nebula/ontology";
+import type { SemanticDomain } from "@/server/semantics/ontology";
 
 export type AdaptiveProbeIntent = {
   targetDomain: SemanticDomain;

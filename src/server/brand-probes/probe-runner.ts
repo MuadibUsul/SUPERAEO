@@ -6,10 +6,11 @@ import { buildMicroBatches } from "@/server/brand-probes/micro-batch-builder";
 import { RateLimiter } from "@/server/brand-probes/rate-limiter";
 import { extractSignals, inferMentionedBrand } from "@/server/brand-probes/signal-extractor";
 import { advanceSemanticExploration, getSemanticExplorationConfig } from "@/server/brand-probes/semantic-exploration-service";
-import { allocateUsageAcrossProbes, estimateBatchTokens, usageNumbers } from "@/server/brand-probes/token-cost";
+import { allocateUsageAcrossProbes, estimateBatchTokens, usageNumbers } from "@/server/ai/pricing";
 import { ThroughputController, type ThroughputSample } from "@/server/brand-probes/throughput-controller";
 import { legacyProbeBatchResponseJsonSchema, legacyProbeResponseJsonSchema, probeBatchResponseJsonSchema, probeBatchResponseSchema, probeResponseJsonSchema, probeResponseSchema, type ProbeResponseJson } from "@/server/brand-probes/types";
 import { getPrisma } from "@/server/db";
+import { CipError } from "@/server/observability/errors";
 import { recordTraceEvent } from "@/server/observability/event-log";
 
 type ProbeWithRun = BrandProbe & {
@@ -238,7 +239,11 @@ export async function runBrandProbeRun(input: { runId: string; analysisJobId?: s
       where: { id: runRecord.id },
       data: { status: "failed", currentStage: "PROBE_FAILED", errorMessage: fatalError, finishedAt: new Date() },
     });
-    throw new Error(`NON_RETRYABLE_PROVIDER_ERROR: ${fatalError}`);
+    throw new CipError(fatalError, {
+      errorCode: "PROVIDER_FATAL_ERROR",
+      status: 502,
+      nonRetryable: true,
+    });
   }
 
   const exploration = await advanceSemanticExploration({ runId: runRecord.id, analysisJobId: input.analysisJobId, enabled: semanticExplorationEnabled });
@@ -568,39 +573,45 @@ async function persistProbeSuccess(input: {
     ...input.data,
     target_mentioned: inferMentionedBrand(input.data, input.brandAliases),
   };
-  const response = await prisma.brandProbeResponse.create({
-    data: {
+  // One paid probe answer produces three rows; persisting them outside a
+  // transaction could leave signals or the probe status flip behind a partial
+  // response write.
+  const { response, signals } = await prisma.$transaction(async (tx) => {
+    const created = await tx.brandProbeResponse.create({
+      data: {
+        runId: input.probe.runId,
+        batchId: input.batchId,
+        probeId: input.probe.id,
+        projectId: input.probe.projectId,
+        subjectId: input.probe.subjectId,
+        providerId: input.result.providerId,
+        model: input.result.model ?? "unknown",
+        prompt: input.probe.prompt,
+        rawResponse: input.result.rawOutput,
+        parsedJson: data as unknown as Prisma.InputJsonValue,
+        inputTokens: input.usage.promptTokens,
+        outputTokens: input.usage.completionTokens,
+        totalTokens: input.usage.totalTokens,
+        cachedInputTokens: input.usage.cachedInputTokens,
+        reasoningTokens: input.usage.reasoningTokens,
+        costEstimate: input.usage.estimatedCostUsd,
+        latencyMs: input.latencyMs,
+        retryCount: input.retryCount ?? 0,
+      },
+    });
+    const extracted = extractSignals({
+      data,
       runId: input.probe.runId,
-      batchId: input.batchId,
-      probeId: input.probe.id,
+      responseId: created.id,
       projectId: input.probe.projectId,
       subjectId: input.probe.subjectId,
-      providerId: input.result.providerId,
-      model: input.result.model ?? "unknown",
-      prompt: input.probe.prompt,
-      rawResponse: input.result.rawOutput,
-      parsedJson: data as unknown as Prisma.InputJsonValue,
-      inputTokens: input.usage.promptTokens,
-      outputTokens: input.usage.completionTokens,
-      totalTokens: input.usage.totalTokens,
-      cachedInputTokens: input.usage.cachedInputTokens,
-      reasoningTokens: input.usage.reasoningTokens,
-      costEstimate: input.usage.estimatedCostUsd,
-      latencyMs: input.latencyMs,
-      retryCount: input.retryCount ?? 0,
-    },
+      probeId: input.probe.id,
+      brandAliases: input.brandAliases,
+    });
+    if (extracted.length) await tx.extractedSignal.createMany({ data: extracted });
+    await tx.brandProbe.update({ where: { id: input.probe.id }, data: { status: "completed" } });
+    return { response: created, signals: extracted };
   });
-  const signals = extractSignals({
-    data,
-    runId: input.probe.runId,
-    responseId: response.id,
-    projectId: input.probe.projectId,
-    subjectId: input.probe.subjectId,
-    probeId: input.probe.id,
-    brandAliases: input.brandAliases,
-  });
-  if (signals.length) await prisma.extractedSignal.createMany({ data: signals });
-  await prisma.brandProbe.update({ where: { id: input.probe.id }, data: { status: "completed" } });
   await recordTraceEvent({
     severity: "info",
     eventType: "brand_probe.probe.succeeded",

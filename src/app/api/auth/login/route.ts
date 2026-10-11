@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { verifyPassword } from "@/server/auth/password";
@@ -49,7 +50,7 @@ export const POST = withApiTrace({ subsystem: "auth", operation: "auth.login" },
       status: "failed",
       errorCode: "INVALID_CREDENTIALS",
       message: "Login failed.",
-      metadata: { email: input.email },
+      metadata: { emailHash: sha256(input.email.toLowerCase()) },
     });
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
   }
@@ -83,3 +84,7 @@ export const POST = withApiTrace({ subsystem: "auth", operation: "auth.login" },
     redirectTo,
   });
 });
+
+function sha256(value: string) {
+  return crypto.createHash("sha256").update(value).digest("hex");
+}

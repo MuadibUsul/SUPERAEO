@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { canonicalizeRelation, canonicalizeSemanticLabel, semanticDomains, type SemanticDomain } from "@/server/semantic-nebula/ontology";
+import { canonicalizeRelation, canonicalizeSemanticLabel, semanticDomains, type SemanticDomain } from "@/server/semantics/ontology";
 
 export const semanticUnitInputSchema = z.object({
   domain: z.enum(semanticDomains),

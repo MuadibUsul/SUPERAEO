@@ -1,5 +1,5 @@
 import type { AuthSession } from "@/server/auth/session";
-import type { SubjectComparison } from "@/server/projects/subject-service";
+import type { SubjectComparison } from "@/server/projects/subject-context";
 import type { CreateProjectInput } from "@/server/validation/projects";
 
 import { getDefaultOrganizationForUser } from "@/server/auth/organizations";

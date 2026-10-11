@@ -436,12 +436,25 @@ ALLOW_LOCAL_DIAGNOSIS           # 仅开发：生产默认要求真实 worker
     无需基础设施；`npm run test:auth-matrix`（`node --experimental-test-module-mocks --import tsx`），
     CI 与 release gate 均接入。注意坑：`mock.module` 必须以全局 tracker 为接收者调用（`.bind(mock)`），
     提取引用会丢内部绑定；运行时用 `exports` 而非 deprecated 的 `namedExports`（@types/node 尚未跟上，需 cast）。
-- [ ] **未做（留给下一批）**：8 个巨型文件拆分（probe-runner 拆分连带重试策略三套合一，优先）、
-  diagnosis 两路由（458 行）下沉 server 层、env 集中 `src/lib/env.ts`、job registry 与死队列清理、
-  schema 拆多文件 + String→enum、API 路由的 DB 依赖集成测试与 e2e、78 处裸 throw 全量迁移 CipError、
+- [x] **批次六：probe-runner 拆分 + diagnosis 下沉（2026-10-11 第三轮）**
+  - **probe-runner（707 行）拆为四模块 + 编排器**：`retry-policy.ts`（错误分类/退避/sleep，纯函数 +
+    27 行测试，是传输层重试分类的单一归属；json-executor 的单次 repair 属结构化输出修复机制，非传输重试，
+    保留原样）、`ai/prompts/probe-executor.ts`（probeResultExample + batch/single prompt 构造，
+    消灭内联中文 prompt）、`probe-persistence.ts`（persistProbeSuccess 事务 + markProbeFailed +
+    `ProbeWithRun` 类型归属）、`batch-executor.ts`（executeBatch/microBatch/single + BatchOutcome）；
+    `probe-runner.ts` 只剩 285 行编排（worker 池、吞吐控制、停止条件、run 结算）。
+  - **diagnosis 路由下沉**：`server/diagnosis/status-service.ts`（状态聚合 + buildExecutionProgress +
+    成本预估，230 行出路由）、`server/diagnosis/local-runner.ts`（内联 worker + removeQueuedRedisJob）；
+    start/status 路由收敛为"门控 + 调用"薄层。
+  - **顺带修复**：instrumentation.ts 曾把 pg/Prisma 打进 Edge 运行时（build 报 Ecmascript error），
+    按 Next 文档用 `NEXT_RUNTIME === "nodejs"` 门控 + 动态 import，打包错误清零。
+- [ ] **未做（留给下一批）**：剩余巨型文件（proof-service 734、cip-metrics 589、semantic-term-extractor 562、
+  opportunity-service 521、cognition-universe 928、reports/page 819、audit-status-panel 669）、
+  env 集中 `src/lib/env.ts`、job registry 与死队列清理、schema 拆多文件 + String→enum、
+  API 路由的 DB 依赖集成测试与 e2e、78 处裸 throw 全量迁移 CipError、
   i18n 内联三元迁移（86 处）、apiFetch/usePolling、AdminTablePage、CI 增加 `migrate diff` 校验、
   retention 调度接入、starcloudtool 双拷贝接回。
 
-**验证记录（第二轮）**：`tsc --noEmit` ✓ · `npm test` 221/221 ✓（矩阵测试在无 mock flag 时自动 skip）·
-`test:auth-matrix` 72 断言 ✓ · `check:api-auth` 34 ✓ · `check:api-trace` 57+2 ✓ · `eslint src` ✓ ·
-`next build` ✓。所有改动未提交。
+**验证记录（第三轮）**：`tsc --noEmit` ✓ · `npm test` 224/224 ✓（新增 retry-policy 4 例）·
+`test:auth-matrix` ✓ · `eslint src` ✓ · `check:api-auth` 34 ✓ · `next build` ✓（Ecmascript 打包错误 0）。
+前五批已以 3 个 commit 落盘（3b3f95e / 4029303 / d4677fe），本批改动未提交。

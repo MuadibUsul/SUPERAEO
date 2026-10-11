@@ -1,5 +1,3 @@
-import { isDatabaseConfigured } from "@/server/db";
-
 /**
  * Runs once when a Next.js server instance boots, before it serves requests
  * (see node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/instrumentation.md).
@@ -9,8 +7,17 @@ import { isDatabaseConfigured } from "@/server/db";
  * needs real entropy), or a production pod without REDIS_URL (the queue-backed
  * worker path is mandatory there). Production fails startup; development only
  * warns so partial setups can still poke at pages.
+ *
+ * Instrumentation also bundles for the Edge runtime, where the pg driver
+ * cannot load, so the Node-only checks live behind a dynamic import gated on
+ * NEXT_RUNTIME (documented way to target one runtime).
  */
 export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs") {
+    return;
+  }
+
+  const { isDatabaseConfigured } = await import("@/server/db");
   const problems: string[] = [];
 
   if (!isDatabaseConfigured()) {

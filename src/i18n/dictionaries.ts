@@ -573,7 +573,14 @@ const zhCN = {
   },
 } as const;
 
-const en = {
+// Widen `as const` literal strings so `en` must match the shape and keys of
+// zhCN (no missing/extra keys) while keeping its own English copy.
+type WidenLiterals<T> = {
+  [K in keyof T]: T[K] extends string ? string : T[K] extends object ? WidenLiterals<T[K]> : T[K];
+};
+export type Dictionary = WidenLiterals<typeof zhCN>;
+
+const en: Dictionary = {
   nav: {
     product: "Product",
     useCases: "Use cases",

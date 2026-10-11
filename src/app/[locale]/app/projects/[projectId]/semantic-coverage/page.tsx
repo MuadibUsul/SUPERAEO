@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { ProjectPageShell } from "@/components/layout/project-page-shell";
-import { SemanticCoverageCharts } from "@/components/semantic-intelligence/semantic-coverage-charts";
+import { SemanticCoverageChartsLazy } from "@/components/semantic-intelligence/semantic-coverage-charts-lazy";
 import { GenerateAction } from "@/components/workflow/generate-action";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusCallout } from "@/components/ui/status-callout";
@@ -61,7 +61,7 @@ export default async function SemanticCoveragePage({ params }: PageProps) {
 
       {isV2 ? (
         <>
-          <SemanticCoverageCharts domains={domains} history={history} copy={{ domains: copy.domains, discovery: copy.discovery, iteration: copy.iteration, clusters: copy.clusters, novelty: copy.novelty }} />
+          <SemanticCoverageChartsLazy domains={domains} history={history} copy={{ domains: copy.domains, discovery: copy.discovery, iteration: copy.iteration, clusters: copy.clusters, novelty: copy.novelty }} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>{copy.gaps}</CardTitle></CardHeader>

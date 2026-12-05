@@ -1,24 +1,104 @@
 import Link from "next/link";
-import { ArrowRight, Menu } from "lucide-react";
-import { CipMark } from "@/components/brand/cip-mark";
-import { Button } from "@/components/ui/button";
-import type { Locale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
 
-export function SiteHeader({ locale, showPrimaryCta = true }: { locale: Locale; variant?: "default" | "cosmic"; showPrimaryCta?: boolean }) {
-  const dictionary = getDictionary(locale);
-  const alternateLocale = locale === "en" ? "zh-CN" : "en";
-  const links = [["product", dictionary.nav.product], ["use-cases", dictionary.nav.useCases], ["pricing", dictionary.nav.pricing], ["methodology", locale === "zh-CN" ? "方法与信任" : "Methodology"]];
-  return <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
-    <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
-      <Link href={`/${locale}`} className="flex shrink-0 items-center gap-2.5"><span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background"><CipMark size={22} /></span><span className="text-xl font-semibold tracking-tight">CIP</span></Link>
-      <nav aria-label={locale === "zh-CN" ? "主导航" : "Main navigation"} className="hidden items-center gap-7 text-[13px] text-muted-foreground md:flex">{links.map(([href,label]) => <Link key={href} href={`/${locale}/${href}`} className="hover:text-foreground">{label}</Link>)}</nav>
-      <div className="flex items-center gap-2">
-        <Link href={`/${alternateLocale}`} className="hidden px-2 text-xs text-muted-foreground lg:block">{alternateLocale === "en" ? "EN" : "中文"}</Link>
-        <Button asChild variant="ghost" size="sm"><Link href={`/${locale}/login`}>{dictionary.nav.login}</Link></Button>
-        {showPrimaryCta ? <Button asChild className="hidden sm:inline-flex"><Link href={`/${locale}/start`}>{locale === "zh-CN" ? "开始分析" : "Get started"}<ArrowRight className="size-4" /></Link></Button> : null}
-        <details className="md:hidden"><summary aria-label={locale === "zh-CN" ? "打开菜单" : "Open menu"} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-lg border border-border"><Menu className="size-4" /></summary><nav className="absolute inset-x-0 top-[72px] grid gap-1 border-b border-border bg-card p-5 shadow-md">{links.map(([href,label]) => <Link key={href} href={`/${locale}/${href}`} className="rounded-lg p-3 text-sm hover:bg-muted">{label}</Link>)}<Link href={`/${alternateLocale}`} className="p-3 text-sm">{alternateLocale === "en" ? "English" : "中文"}</Link><Link href={`/${locale}/start`} className="rounded-lg bg-primary p-3 text-center text-sm text-primary-foreground">{dictionary.nav.start}</Link></nav></details>
+import { CipMark } from "@/components/brand/cip-mark";
+import { OdometerText } from "@/components/marketing/motion-primitives";
+import type { Locale } from "@/i18n/config";
+import { SiteMenu } from "./site-menu";
+import { SiteMinimap } from "./site-minimap";
+import "./site.css";
+
+type PublicPage = "product" | "use-cases" | "pricing" | "methodology" | "security" |
+  "privacy" | "terms" | "refunds" | "changelog" | "benchmarks" | "benchmarks/sample" | "case-studies" | "start" | "login" | "signup";
+
+function DockBrand({ locale }: { locale: Locale }) {
+  return (
+    <Link href={`/${locale}`} prefetch={false} className="site-dock-brand" aria-label={locale === "zh-CN" ? "Answerprint 首页" : "Answerprint home"}>
+      <span className="site-reference-mark"><CipMark size={30} /></span>
+    </Link>
+  );
+}
+
+export function SiteHeader({ locale, page, showPrimaryCta = true, alternateHref }: {
+  locale: Locale;
+  page?: PublicPage;
+  showPrimaryCta?: boolean;
+  alternateHref?: string;
+}) {
+  const zh = locale === "zh-CN";
+  const home = !page;
+  const alternate = zh ? "en" : "zh-CN";
+  const links = [
+    { path: "product", anchor: "research-features", label: zh ? "研究能力" : "Features" },
+    { path: "use-cases", anchor: "research-workbench", label: zh ? "工作台" : "The Lab" },
+    { path: "case-studies", anchor: "research-evidence", label: zh ? "样本展示" : "Showcase" },
+    { path: "pricing", anchor: "research-pricing", label: zh ? "定价" : "Pricing" },
+    { path: "benchmarks", anchor: "research-faq", label: zh ? "问答" : "FAQ" },
+    { path: "methodology", label: zh ? "方法" : "Docs", accessibleLabel: zh ? "方法与信任" : "Methodology" },
+  ];
+  const ticker = zh
+    ? "ANSWERPRINT.DEV  ·  大模型答案可见性研究  ·  多模型采样  ·  语义词图  ·  可追溯原始回答与签名报告  ·  "
+    : "ANSWERPRINT.DEV  ·  AI ANSWER VISIBILITY RESEARCH  ·  MULTI-MODEL SAMPLING  ·  TERM MAP  ·  VERIFIABLE EVIDENCE  ·  ";
+
+  const primaryLinks = links.map(({ path, anchor, label, accessibleLabel }) => (
+    <li key={path}>
+      <Link
+        href={home && anchor ? `#${anchor}` : `/${locale}/${path}`}
+        prefetch={false}
+        aria-current={page === path ? "page" : undefined}
+        aria-label={accessibleLabel}
+        className={path === "pricing" ? "site-dock-signal" : undefined}
+      >
+        <OdometerText text={label} />
+      </Link>
+    </li>
+  ));
+
+  function tickerRow() {
+    return (
+      <div className="site-dock-ticker">
+        <div className="site-dock-track" aria-hidden="true">
+          <div className="site-dock-marquee">
+            <span>{ticker}</span>
+            <span>{ticker}</span>
+          </div>
+        </div>
+        <div className="site-dock-tools">
+          <Link href={alternateHref ?? `/${alternate}${page ? `/${page}` : ""}`} prefetch={false}
+            hrefLang={alternate} lang={alternate} aria-label={zh ? "English" : "中文"}>{zh ? "EN" : "中文"}</Link>
+          <Link href={`/${locale}/login`} prefetch={false}
+            aria-current={page === "login" ? "page" : undefined}>{zh ? "登录" : "Login"}</Link>
+        </div>
       </div>
-    </div>
-  </header>;
+    );
+  }
+
+  return (
+    <header className="site-header">
+      <div className="site-dock-frame">
+        <div className="site-dock-inner site-dock-desktop">
+          <nav aria-label={zh ? "主导航" : "Primary navigation"}>
+            <ul className="site-dock-nav"><li><DockBrand locale={locale} /></li>{primaryLinks}</ul>
+          </nav>
+          {tickerRow()}
+        </div>
+        <div className="site-dock-inner site-dock-mobile">
+          <DockBrand locale={locale} />
+          <SiteMenu
+            label={zh ? "打开菜单" : "Open menu"}
+            closeLabel={zh ? "关闭菜单" : "Close menu"}
+            text={zh ? "菜单" : "Menu"}
+          >
+            <nav aria-label={zh ? "主导航" : "Primary navigation"}>
+              <ul>{primaryLinks}</ul>
+            </nav>
+            {showPrimaryCta && !home && <Link className="site-dock-mobile-cta" href={`/${locale}/start`} prefetch={false}>
+              {zh ? "开始研究" : "Start research"}
+            </Link>}
+          </SiteMenu>
+          {tickerRow()}
+        </div>
+      </div>
+      {home && <SiteMinimap />}
+    </header>
+  );
 }

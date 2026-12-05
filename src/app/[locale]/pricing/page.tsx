@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Check, FlaskConical } from "lucide-react";
+import type { Metadata } from "next";
 
-import { SiteHeader } from "@/components/layout/site-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { normalizeLocale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
-import { formatLimit, getPlan, getPlanCopy, PLAN_ORDER } from "@/server/billing/plans";
-import type { OrganizationPlan } from "@/generated/prisma/client";
+import { PublicAction, PublicIntro, PublicPage } from "@/components/marketing/public-page";
+import styles from "@/components/marketing/public-page.module.css";
+import { normalizeLocale, type Locale } from "@/i18n/config";
+import { formatLimit, getPlan, getPlanCopy, getPlanStartHref, PLAN_ORDER, PUBLIC_PLAN_LIMITS } from "@/server/billing/plans";
 
 export const dynamic = "force-static";
 
@@ -15,119 +12,106 @@ type PageProps = {
   params: Promise<{ locale: string }>;
 };
 
-export default async function PricingPage({ params }: PageProps) {
-  const { locale: rawLocale } = await params;
-  const locale = normalizeLocale(rawLocale);
-  const dictionary = getDictionary(locale);
-  const planCopy = getPlanCopy(locale);
-  const zh = locale === "zh-CN";
+const copy = {
+  "zh-CN": {
+    label: "定价",
+    title: "按研究规模选择审计方案",
+    body: "按项目数量和每月完整诊断次数选择套餐。免费版可直接注册，付费版按 30 天购买。",
+    actions: { free: "开始免费审计", pro: "查看专业版开通方式", scale: "查看规模版开通方式" },
+    sharedHeading: "从模型回答追溯证据",
+    shared: "每次审计将模型回答、语义词图、研究机会和对应样本集中到同一项目。通过固定观察条件，可以比较不同采样批次的变化。",
+    methodology: "查看研究方法",
+    billingHeading: "付款与记录商户",
+    billingNote: "answerprint.dev 由 Mosiken LLC 运营。网站直接购买的付款由我们的线上经销商及记录商户（Merchant of Record）Paddle.com 处理，并享有 30 天退款保证。",
+    termsLink: "服务条款",
+    refundsLink: "退款政策",
+  },
+  en: {
+    label: "Pricing",
+    title: "Choose a plan for your research volume",
+    body: "Compare project counts and full audits per month. Start with Free or choose 30 days of paid access.",
+    actions: { free: "Start a free audit", pro: "See how to enroll in Pro", scale: "See how to enroll in Scale" },
+    sharedHeading: "Trace findings to original answers",
+    shared: "Each project brings model responses, a term map, research opportunities, and their supporting samples together. Keep observation settings consistent to compare results over time.",
+    methodology: "Read the methodology",
+    billingHeading: "Billing & Merchant of Record",
+    billingNote: "answerprint.dev is operated by Mosiken LLC. Direct website payments are processed by Paddle.com as Merchant of Record, with a 30-day money-back guarantee.",
+    termsLink: "Terms of Service",
+    refundsLink: "Refund Policy",
+  },
+} as const satisfies Record<Locale, object>;
 
-  const recommended: OrganizationPlan = "pro";
-  const heroTitle = zh ? "为可复测的 AI 回答变化而设计" : "Pricing for repeatable AI-answer measurement";
-  const heroSubtitle = zh
-    ? "从一次免费审计开始；需要持续监测和处理/对照净效果估计时再升级。"
-    : "Start with a free audit; upgrade for continuous monitoring and treatment/control net-effect estimates.";
-  const planName: Record<OrganizationPlan, string> = { free: planCopy.free, pro: planCopy.pro, scale: planCopy.scale };
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const locale = normalizeLocale((await params).locale);
+  return { title: `${copy[locale].label} | CIP`, description: copy[locale].body };
+}
+
+export default async function PricingPage({ params }: PageProps) {
+  const locale = normalizeLocale((await params).locale);
+  const content = copy[locale];
+  const planCopy = getPlanCopy(locale);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader locale={locale} />
-      <main className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center">
-          <Badge variant="outline" className="gap-1.5 border-primary/20 bg-primary/10 text-primary">
-            {zh ? "定价" : "Pricing"}
-          </Badge>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-tight text-balance text-foreground md:text-5xl">{heroTitle}</h1>
-          <p className="mt-4 text-base leading-7 text-dim">{heroSubtitle}</p>
-        </div>
+    <PublicPage locale={locale} page="pricing">
+      <PublicIntro label={content.label} title={content.title} body={content.body} />
 
-        <div className="mt-14 grid gap-5 lg:grid-cols-3">
-          {PLAN_ORDER.map((planId) => {
-            const plan = getPlan(planId);
-            const isRecommended = planId === recommended;
-            return (
-              <div
-                key={planId}
-                className={
-                  isRecommended
-                    ? "panel-strong relative flex flex-col p-7 ring-1 ring-primary/40"
-                    : "panel relative flex flex-col p-7"
-                }
-              >
-                {isRecommended ? (
-                  <span className="absolute -top-3 left-7 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground shadow-sm">
-                    {zh ? "最受欢迎" : "Most popular"}
-                  </span>
-                ) : null}
-                <h2 className="text-lg font-semibold text-foreground">{planName[planId]}</h2>
-                <p className="mt-1 min-h-10 text-sm leading-6 text-dim">{planCopy.taglines[planId]}</p>
-                <div className="mt-5 flex items-end gap-1">
-                  {plan.priceUsd === null ? (
-                    <span className="text-3xl font-semibold text-foreground">{planCopy.contact}</span>
-                  ) : (
-                    <>
-                      <span className="font-mono text-4xl font-semibold text-foreground">${plan.priceUsd}</span>
-                      <span className="pb-1 text-sm text-faint">{planCopy.perMonth}</span>
-                    </>
-                  )}
-                </div>
-
-                <Button
-                  asChild
-                  size="lg"
-                  variant={isRecommended ? "default" : "outline"}
-                  className="mt-6"
-                >
-                  <Link href={`/${locale}/start`}>
-                    {planId === "free" ? (zh ? "免费开始" : "Start free") : planId === "scale" ? planCopy.contact : zh ? "升级到专业版" : "Upgrade to Pro"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-
-                <div className="mt-7 grid gap-2.5 border-t border-border pt-6">
-                  {(Object.keys(plan.limits) as Array<keyof typeof plan.limits>).map((key) => (
-                    <div key={key} className="flex items-center justify-between text-sm">
-                      <span className="text-dim">{planCopy.limitLabels[key]}</span>
-                      <span className="font-mono text-foreground">{formatLimit(plan.limits[key], locale)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <ul className="mt-6 space-y-2.5">
-                  {plan.featureKeys.map((featureKey) => (
-                    <li key={featureKey} className="flex items-start gap-2.5 text-sm text-dim">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                      {planCopy.features[featureKey] ?? featureKey}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="panel mt-10 flex flex-col items-start gap-4 p-7 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <FlaskConical className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <h3 className="text-base font-semibold text-foreground">
-                {zh ? "为什么不只是另一个 AI 排名工具？" : "Why this isn't just another AI rank tracker"}
-              </h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-dim">
-                {zh
-                  ? "Pro 及以上提供准实验评估：使用处理组与对照组估计扣除共同变化后的净差异；仅在预注册、功效和配置一致性门槛通过时提供确认性结论。"
-                  : "Pro and up include quasi-experimental estimates. Confirmatory language is used only when preregistration, power, and configuration-consistency gates pass."}
+      <div className={styles.plans}>
+        {PLAN_ORDER.map((planId) => {
+          const plan = getPlan(planId);
+          return (
+            <section key={planId} id={planId} className={styles.plan} data-plan={planId} aria-labelledby={`plan-${planId}`}>
+              <h2 id={`plan-${planId}`}>{planCopy[planId]}</h2>
+              <p className="text-sm leading-6 text-muted-foreground min-[840px]:min-h-12">
+                {planCopy.taglines[planId]}
               </p>
-            </div>
-          </div>
-          <Button asChild variant="outline" className="shrink-0">
-            <Link href={`/${locale}/product`}>
-              {dictionary.nav.product}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+              <div className="mt-5 flex flex-wrap items-baseline gap-1">
+                {plan.priceUsd === null ? (
+                  <span className="text-3xl font-semibold">{planCopy.contact}</span>
+                ) : (
+                  <>
+                    <span className="font-mono text-4xl font-semibold">${plan.priceUsd}</span>
+                    {planId !== "free" ? <span className="text-sm text-muted-foreground">{planCopy.perMonth}</span> : null}
+                  </>
+                )}
+              </div>
+              <dl className="text-sm">
+                {PUBLIC_PLAN_LIMITS.map((key) => (
+                  <div key={key}>
+                    <dt>{planCopy.limitLabels[key]}</dt>
+                    <dd>{formatLimit(plan.limits[key], locale)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <PublicAction href={getPlanStartHref(locale, planId)} quiet={planId !== "free"}>
+                {content.actions[planId]}
+              </PublicAction>
+            </section>
+          );
+        })}
+      </div>
+
+      <section className={styles.note}>
+        <div>
+          <h2>{content.sharedHeading}</h2>
+          <p className="mt-2 text-sm">{content.shared}</p>
         </div>
-      </main>
-    </div>
+        <PublicAction href={`/${locale}/methodology`} quiet>{content.methodology}</PublicAction>
+      </section>
+
+      <section className={styles.note}>
+        <div>
+          <h2>{content.billingHeading}</h2>
+          <p className="mt-2 text-sm">{content.billingNote}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/${locale}/terms`} prefetch={false} className={styles.quietAction}>
+            {content.termsLink}
+          </Link>
+          <Link href={`/${locale}/refunds`} prefetch={false} className={styles.quietAction}>
+            {content.refundsLink}
+          </Link>
+        </div>
+      </section>
+    </PublicPage>
   );
 }

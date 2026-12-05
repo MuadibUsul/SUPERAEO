@@ -1,74 +1,109 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, LogIn, Sparkles } from "lucide-react";
+import { z } from "zod";
 
-import { SiteHeader } from "@/components/layout/site-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PublicAction, PublicIntro, PublicPage } from "@/components/marketing/public-page";
+import styles from "@/components/marketing/public-page.module.css";
 import { normalizeLocale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/dictionaries";
 import { getCurrentSession, resolveSignedInDestination } from "@/server/auth/session";
+import { checkoutAvailability } from "@/server/billing/checkout-service";
+import { formatLimit, getPlan, getPlanCopy, getPlanStartHref, PUBLIC_PLAN_LIMITS } from "@/server/billing/plans";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ plan?: string | string[] }>;
 };
 
-export default async function StartPage({ params }: PageProps) {
-  const { locale: rawLocale } = await params;
-  const locale = normalizeLocale(rawLocale);
-  const dictionary = getDictionary(locale);
-  const copy = dictionary.start;
-  const session = await getCurrentSession();
+const contactEmail = z.email();
 
-  if (session) {
-    redirect(
-      await resolveSignedInDestination(
+export default async function StartPage({ params, searchParams }: PageProps) {
+  const [{ locale: rawLocale }, { plan: requestedPlan }] = await Promise.all([params, searchParams]);
+  const locale = normalizeLocale(rawLocale);
+  const zh = locale === "zh-CN";
+  const paidPlan = requestedPlan === "pro" || requestedPlan === "scale" ? requestedPlan : undefined;
+  const session = await getCurrentSession();
+  const payment = paidPlan ? checkoutAvailability() : null;
+  const canCheckout = payment && (payment.providers.stripe || payment.providers.paypal);
+
+  if (!paidPlan) {
+    if (session) {
+      redirect(await resolveSignedInDestination(
         {
           userId: session.user.id,
           role: session.role,
           organizationIds: session.user.memberships.map((membership) => membership.organizationId),
         },
         locale,
-      ),
-    );
+      ));
+    }
   }
 
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader locale={locale} showPrimaryCta={false} />
-      <main className="relative mx-auto flex min-h-[calc(100vh-3.5rem)] max-w-5xl items-center px-4 py-12 sm:px-6 lg:px-8">
-        <section className="panel-strong relative w-full p-6 md:p-9">
-          <Badge variant="outline" className="border-primary/20 bg-primary/10 text-primary">
-            <Sparkles className="mr-1 h-3.5 w-3.5" />
-            {copy.badge}
-          </Badge>
-          <div className="mt-5 max-w-3xl">
-            <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">{copy.title}</h1>
-            <p className="mt-4 text-base leading-7 text-dim">{copy.body}</p>
-          </div>
+  const plan = getPlan(paidPlan ?? "free");
+  const plans = getPlanCopy(locale);
+  const name = plans[plan.id];
+  const email = paidPlan ? contactEmail.safeParse(process.env.CIP_SALES_EMAIL?.trim()).data : undefined;
+  const subject = encodeURIComponent(zh ? `咨询 CIP ${name}开通` : `CIP ${name} enrollment inquiry`);
+  const heading = paidPlan
+    ? (zh ? `${name}开通方式` : `How to enroll in ${name}`)
+    : (zh ? "开始免费审计" : "Start a free audit");
+  const summary = paidPlan
+    ? canCheckout
+      ? (zh ? "组织所有者可购买 30 天使用权益。付款确认后自动开通，到期可自行续购。" : "An organization owner can buy 30 days of access. Access starts after payment is confirmed, with the option to purchase another pass at expiry.")
+      : (zh ? "已部署的工作台可继续使用。在线支付开启前，可联系运营负责人开通。" : "You can keep using your existing workspace. Ask the operator about access while checkout is unavailable.")
+    : (zh ? "从一个品牌、人物、网站或产品开始。比较大模型的回答，并查看每条判断对应的采样证据。" : "Start with a brand, person, website, or product. Compare model responses and inspect the sampled evidence behind each finding.");
+  const enrollLabel = paidPlan
+    ? (zh ? "咨询开通" : "Ask about enrollment")
+    : (zh ? "创建免费账号" : "Create a free account");
 
-          <div className="mt-8 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
-            <div className="panel-inset p-4">
-              <h2 className="text-base font-semibold text-foreground">{copy.signedOutTitle}</h2>
-              <p className="mt-2 text-sm leading-6 text-dim">{copy.signedOutBody}</p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row md:flex-col">
-              <Button asChild size="lg">
-                <Link href={`/${locale}/signup`}>
-                  {copy.createAccount}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href={`/${locale}/login`}>
-                  {copy.login}
-                  <LogIn className="h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
+  return (
+    <PublicPage
+      locale={locale}
+      page="start"
+      showPrimaryCta={false}
+      alternateHref={paidPlan ? getPlanStartHref(zh ? "en" : "zh-CN", paidPlan) : undefined}
+    >
+      <div className={styles.spread}>
+        <PublicIntro title={heading} body={summary} />
+        <section className={styles.entry}>
+          <h2>{name}</h2>
+          <p className="font-mono text-lg tabular-nums">
+            {plan.priceUsd === null ? plans.contact : `$${plan.priceUsd}${plans.perMonth}`}
+          </p>
+          <dl className={styles.entryLimits}>
+            {PUBLIC_PLAN_LIMITS.map((key) => (
+              <div key={key}>
+                <dt>{plans.limitLabels[key]}</dt>
+                <dd>{formatLimit(plan.limits[key], locale)}</dd>
+              </div>
+            ))}
+          </dl>
+          {paidPlan && !email && !canCheckout ? (
+            <p>{zh
+              ? "此实例未配置商务邮箱。可联系部署负责人，或先用免费版建立一轮基线。"
+              : "This instance has no sales inbox configured. Contact your deployment owner or build a first baseline on the Free plan."}</p>
+          ) : null}
+          <div className={styles.actions}>
+            {paidPlan ? (
+              <>
+                {canCheckout ? (
+                  session
+                    ? <PublicAction href={`/${locale}/app/billing?plan=${paidPlan}`}>{zh ? "选择支付方式" : "Choose how to pay"}</PublicAction>
+                    : <>
+                        <PublicAction href={`/${locale}/login?plan=${paidPlan}`}>{zh ? "登录后选购" : "Log in to purchase"}</PublicAction>
+                        <PublicAction href={`/${locale}/signup?plan=${paidPlan}`} quiet>{zh ? "创建组织账号" : "Create an organization account"}</PublicAction>
+                      </>
+                ) : email ? <PublicAction href={`mailto:${email}?subject=${subject}`}>{enrollLabel}</PublicAction> : null}
+                <PublicAction locale={locale} path="start" quiet={Boolean(email)}>{zh ? "免费开始" : "Start free"}</PublicAction>
+                <PublicAction href={`/${locale}/pricing#${paidPlan}`} quiet>{zh ? "比较套餐" : "Compare plans"}</PublicAction>
+              </>
+            ) : (
+              <>
+                <PublicAction locale={locale} path="signup">{enrollLabel}</PublicAction>
+                <PublicAction locale={locale} path="login" quiet>{zh ? "已有账号，登录" : "Log in to your workspace"}</PublicAction>
+              </>
+            )}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </PublicPage>
   );
 }

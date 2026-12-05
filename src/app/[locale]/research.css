@@ -1,0 +1,484 @@
+@import "../../components/marketing/motion-primitives.css";
+
+.research-home {
+  --reference-paper: #f1eee7;
+  --reference-ink: #232323;
+  --reference-muted: #5b5a56;
+  --reference-control: #dedede;
+  --reference-amber: #ff9100;
+  color: var(--reference-ink);
+  background: var(--reference-paper);
+  font-family: var(--reference-sans);
+  letter-spacing: normal;
+}
+
+.reference-stage { position: relative; }
+
+.reference-dive-copy {
+  position: relative;
+  z-index: 1;
+  padding: 160px 16px 48px;
+}
+
+.reference-kicker,
+.reference-actions,
+.reference-scroll,
+.reference-guide {
+  font-family: var(--reference-mono);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.reference-kicker {
+  margin-block-end: 20px;
+  font-size: clamp(13px, calc(13px + 0.19vw), 16px);
+  line-height: 1.25;
+}
+
+.reference-intro h1 {
+  margin-block-end: 32px;
+  font-size: clamp(30px, 10.25vw, 40px);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.reference-intro h1 span { display: block; }
+
+.reference-description {
+  min-block-size: 88px;
+  margin-block-end: 32px;
+  color: var(--reference-muted);
+  font-size: clamp(14px, calc(12.5px + 0.37vw), 18px);
+  line-height: 1.23;
+}
+
+.reference-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(13px, calc(13px + 0.19vw), 16px);
+}
+
+.reference-primary,
+.reference-secondary {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  min-block-size: 48px;
+  border-radius: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.reference-primary {
+  position: relative;
+  gap: 4px;
+  isolation: isolate;
+  color: #fff;
+}
+
+.reference-primary span {
+  position: relative;
+  display: grid;
+  inline-size: 64px;
+  align-items: center;
+  justify-items: center;
+  background: var(--reference-ink);
+  border-radius: 8px;
+}
+
+.reference-primary span + span { inline-size: 92px; }
+
+.reference-primary::before {
+  position: absolute;
+  inset: 13px auto 13px 60px;
+  z-index: -1;
+  inline-size: 14px;
+  background: var(--reference-ink);
+  content: "";
+}
+
+.reference-primary span + span::after {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--reference-amber);
+  content: "";
+}
+
+.reference-primary:hover span { background: #383838; }
+.reference-secondary { align-items: center; min-inline-size: 124px; padding-inline: 20px; background: var(--reference-control); }
+.reference-secondary:hover { background: #cfcfcf; }
+.reference-actions a:active { transform: translateY(1px); }
+
+.reference-scroll { display: none; }
+
+.reference-vortex-pane {
+  position: relative;
+  min-block-size: 80svh;
+  overflow: hidden;
+  background: var(--reference-ink);
+}
+
+.reference-guide-wrap {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 34;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.reference-guide-wrap[data-hidden] {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.reference-guide-drawer {
+  width: 248px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #232323;
+  color: #f1eee7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 36px -12px rgba(0, 0, 0, 0.42);
+  font-family: var(--reference-mono);
+  animation: reference-reel-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.reference-guide-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #b8b6af;
+}
+
+.reference-guide-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff9100;
+}
+
+.reference-guide-drawer ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reference-guide-drawer li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #e6e4dd;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.reference-guide-drawer li a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.reference-guide-code {
+  color: #8f8d87;
+  font-size: 11px;
+}
+
+.reference-guide-cta {
+  display: block;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  background: #f1eee7;
+  color: #232323;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.reference-guide-cta:hover {
+  background: #ffffff;
+}
+
+.reference-guide {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--reference-ink);
+  font-family: var(--reference-mono);
+  font-size: clamp(12px, 1vw, 13.5px);
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  isolation: isolate;
+}
+
+.reference-guide-pill,
+.reference-guide-icon,
+.reference-reel-close :is(span, i) {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--reference-control);
+  font-style: normal;
+  transition: background-color 160ms ease;
+}
+
+.reference-guide-pill,
+.reference-reel-close span { padding: 6px 9px; }
+
+.reference-guide-icon,
+.reference-reel-close i { inline-size: 48px; block-size: 48px; border-radius: 8px; }
+
+.reference-guide-icon::before,
+.reference-reel-close i::after {
+  position: absolute;
+  inset: auto 12px 44px auto;
+  z-index: -1;
+  inline-size: 24px;
+  block-size: 12px;
+  border-radius: 4px;
+  background: var(--reference-control);
+  content: "";
+  transition: background-color 160ms ease;
+}
+
+.reference-guide-plus {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+
+.reference-guide-plus::before,
+.reference-guide-plus::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 14px;
+  height: 1.5px;
+  background: #232323;
+  transform: translate(-50%, -50%);
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1), opacity 180ms ease;
+}
+
+.reference-guide-plus::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.reference-guide-wrap[data-open] .reference-guide-plus::after {
+  transform: translate(-50%, -50%) rotate(0deg);
+  opacity: 0;
+}
+
+.reference-guide:hover :is(.reference-guide-icon, .reference-guide-pill, .reference-guide-icon::before) {
+  background: #ffffff;
+}
+
+.reference-reel {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  color: #f1eee7;
+  background: #000;
+}
+
+.reference-reel[open] { display: grid; place-items: center; }
+.reference-reel::backdrop { background: #000; }
+
+.reference-reel-close {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  z-index: 1;
+  color: #232323;
+  font: 13px/1 var(--reference-mono);
+  text-transform: uppercase;
+}
+
+.reference-reel-close button { position: relative; display: grid; gap: 4px; justify-items: end; cursor: pointer; isolation: isolate; }
+.reference-reel-close i::after { inset: 44px 12px auto auto; }
+.reference-reel-content { inline-size: min(760px, calc(100% - 40px)); text-align: center; }
+.reference-reel-content .reference-kicker { color: #b1b1ad; }
+.reference-reel-frame {
+  margin-block: 12px 24px;
+  font: 500 clamp(48px, 9vw, 126px)/1 var(--reference-sans);
+  animation: reference-reel-in 240ms ease-out both;
+}
+
+@keyframes reference-reel-in { from { opacity: 0; transform: translateY(5px); } }
+
+.reference-reel-controls {
+  position: absolute;
+  inset: auto 12px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font: 12px/1.4 var(--reference-mono);
+}
+
+.reference-reel-controls button { min-height: 44px; padding: 7px 10px; border: 1px solid #545454; border-radius: 4px; cursor: pointer; }
+.reference-reel-controls [aria-pressed="true"] { color: #232323; background: #dcdcdc; }
+.reference-reel :focus-visible { outline: 2px solid #eee; outline-offset: 3px; }
+
+@media (max-width: 740px) {
+  .reference-guide-wrap { inset-inline-end: 8px; inset-block-end: 8px; }
+}
+
+@media (max-width: 340px) {
+  .reference-actions { gap: 4px; }
+}
+
+@media (min-width: 1024px) {
+  .reference-stage { min-block-size: 100svh; isolation: isolate; }
+
+  .reference-dive-copy {
+    display: flex;
+    flex-direction: column;
+    inline-size: calc((100% - 176px) * 5 / 12 + 64px);
+    min-block-size: 100svh;
+    padding: 64px 0 48px 80px;
+  }
+
+  .reference-intro { margin-block: auto; }
+  .reference-intro h1 { font-size: clamp(40px, calc(33px + 0.7vw), 54px); }
+  .reference-primary span { inline-size: 76px; }
+  .reference-primary span + span { inline-size: 105px; }
+  .reference-primary::before { inset-inline-start: 72px; }
+  .reference-secondary { min-inline-size: 143px; }
+
+  .reference-scroll {
+    position: absolute;
+    inset: auto auto 48px 80px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--reference-muted);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color 160ms ease;
+  }
+
+  .reference-scroll:hover {
+    color: var(--reference-ink);
+  }
+
+  .reference-scroll-cue {
+    position: relative;
+    display: inline-block;
+    inline-size: 22px;
+    block-size: 22px;
+  }
+
+  .reference-scroll-cue i {
+    position: absolute;
+    inset: 0;
+    border: 1px dotted currentColor;
+    border-radius: 50%;
+    animation: hero-scroll-cue 1.44s steps(8, end) infinite;
+  }
+
+  .reference-scroll-cue i:nth-child(2) {
+    animation-delay: -0.48s;
+  }
+
+  .reference-scroll-cue i:nth-child(3) {
+    animation-delay: -0.96s;
+  }
+
+  @keyframes hero-scroll-cue {
+    0% { inset: 0px; opacity: 0.15; }
+    35% { opacity: 0.9; }
+    100% { inset: 9px; opacity: 0; }
+  }
+
+  .reference-vortex-pane {
+    position: absolute;
+    inset: 0 0 0 calc(50% + 8px);
+    min-block-size: 0;
+  }
+}
+
+@supports (animation-timeline: scroll(root block)) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .reference-dive { block-size: 300svh; margin-block-end: -144svh; }
+    .reference-stage { position: sticky; inset-block-start: 0; z-index: 3; overflow: clip; pointer-events: none; }
+    .reference-dive-copy {
+      pointer-events: auto;
+      animation: reference-copy-dismiss 1s linear both, reference-hide 1s step-end both;
+      animation-timeline: scroll(root block);
+      animation-range: 3svh 54svh, 53svh 54svh;
+    }
+    .reference-vortex-pane {
+      inset: 0;
+      pointer-events: auto;
+      animation: reference-takeover 1s linear both, reference-stage-exit 1s linear both, reference-hide 1s step-end both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 54.6svh, 92svh 157svh, 156svh 157svh;
+    }
+    .reference-vortex-pane .reference-vortex-graphic,
+    .reference-vortex-pane .reference-vortex-canvas {
+      animation: reference-art-center 1s linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 54.6svh;
+    }
+  }
+
+  @media (min-width: 1024px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .reference-vortex-hint {
+      animation: reference-art-center 1s linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 54.6svh;
+    }
+  }
+}
+
+@keyframes reference-copy-dismiss {
+  0% { transform: translateX(0); opacity: 1; }
+  78% { opacity: 0; }
+  100% { transform: translateX(-96px); opacity: 0; }
+}
+
+@keyframes reference-takeover {
+  from { transform: translateX(calc(50% + 8px)); }
+  to { transform: translateX(0); }
+}
+
+@keyframes reference-art-center {
+  from { transform: translateX(calc(-25vw - 4px)); }
+  to { transform: translateX(0); }
+}
+
+@keyframes reference-stage-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes reference-hide { to { visibility: hidden; } }

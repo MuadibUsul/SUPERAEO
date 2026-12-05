@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/config";
 import type { AnalysisJobStatus, Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/server/db";
 import { applyLimitOverrides, getPlan, type PlanLimits } from "@/server/billing/plans";
+import { resolveBillingEntitlement } from "./entitlements";
 
 export type UsageMetric = {
   key: keyof PlanLimits;
@@ -51,12 +52,13 @@ export async function getOrganizationUsage(organizationId: string): Promise<Orga
   const organization = await prisma.organization.findUnique({ where: { id: organizationId } });
   if (!organization) return null;
 
-  const plan = getPlan(organization.plan);
+  const entitlement = await resolveBillingEntitlement(organization, prisma);
+  const plan = getPlan(entitlement.plan);
   const limits = applyLimitOverrides(plan.limits, organization.quotaOverrides);
   const monthStart = startOfMonthUtc();
 
   const [projects, auditsThisMonth, experiments, seats] = await Promise.all([
-    prisma.project.count({ where: { organizationId } }),
+    prisma.project.count({ where: { organizationId, deletedAt: null } }),
     prisma.analysisJob.count({ where: consumedAuditsWhere(organizationId, monthStart) }),
     prisma.cognitionExperiment.count({ where: { project: { organizationId } } }),
     prisma.organizationMember.count({ where: { organizationId } }),
@@ -76,14 +78,14 @@ export async function getOrganizationUsage(organizationId: string): Promise<Orga
     exceeded: used[key] >= limits[key],
   }));
 
-  const planRenewsInDays = organization.planRenewsAt
-    ? Math.max(0, Math.ceil((organization.planRenewsAt.getTime() - Date.now()) / 86400000))
+  const planRenewsInDays = entitlement.activeUntil
+    ? Math.max(0, Math.ceil((entitlement.activeUntil.getTime() - Date.now()) / 86400000))
     : null;
 
   return {
     organizationId,
     plan: plan.id,
-    planRenewsAt: organization.planRenewsAt?.toISOString() ?? null,
+    planRenewsAt: entitlement.activeUntil?.toISOString() ?? null,
     planRenewsInDays,
     metrics,
   };
@@ -148,7 +150,8 @@ export async function reserveDiagnosisAudit(input: DiagnosisReservationInput): P
     if (orgActiveJob) return { status: "organization_busy", job: orgActiveJob };
 
     const monthStart = startOfMonthUtc();
-    const limit = applyLimitOverrides(getPlan(organization.plan).limits, organization.quotaOverrides).auditsPerMonth;
+    const entitlement = await resolveBillingEntitlement(organization, tx);
+    const limit = applyLimitOverrides(getPlan(entitlement.plan).limits, organization.quotaOverrides).auditsPerMonth;
     const used = await tx.analysisJob.count({
       where: consumedAuditsWhere(input.organizationId, monthStart),
     });
@@ -180,8 +183,9 @@ export async function canCreateProject(organizationId: string): Promise<QuotaChe
   const prisma = getPrisma();
   const organization = await prisma.organization.findUnique({ where: { id: organizationId } });
   if (!organization) return { allowed: true }; // fail open: don't block when org is unknown
-  const limit = applyLimitOverrides(getPlan(organization.plan).limits, organization.quotaOverrides).projects;
-  const used = await prisma.project.count({ where: { organizationId } });
+  const entitlement = await resolveBillingEntitlement(organization, prisma);
+  const limit = applyLimitOverrides(getPlan(entitlement.plan).limits, organization.quotaOverrides).projects;
+  const used = await prisma.project.count({ where: { organizationId, deletedAt: null } });
   return used >= limit ? { allowed: false, limit, used } : { allowed: true };
 }
 

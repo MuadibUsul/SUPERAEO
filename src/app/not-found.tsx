@@ -15,7 +15,7 @@ export default function NotFound() {
           这条认知路径不存在，或已经被合并到新的审计工作台。
         </h1>
         <p className="mt-5 max-w-2xl text-sm leading-6 text-dim">
-          CIP 已将旧入口收敛到新的 AI 认知审计路径。返回工作台，继续查看项目、星图、机会和证据。
+          Answerprint 已将旧入口收敛到新的 AI 认知审计路径。返回工作台，继续查看项目、星图、机会和证据。
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg">

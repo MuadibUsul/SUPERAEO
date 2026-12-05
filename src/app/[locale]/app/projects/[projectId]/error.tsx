@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+
+import { WorkspaceHeading } from "@/components/layout/workspace-heading";
+import { Button } from "@/components/ui/button";
+import { normalizeLocale } from "@/i18n/config";
 
 /**
  * Project-scoped boundary: workspace pages render inside the project shell, so
@@ -10,44 +15,34 @@ import { RefreshCw, TriangleAlert } from "lucide-react";
  */
 export default function ProjectError({
   error,
-  reset,
+  unstable_retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  unstable_retry: () => void;
 }) {
+  const { locale: rawLocale } = useParams<{ locale: string }>();
+  const locale = normalizeLocale(rawLocale);
+  const zh = locale === "zh-CN";
+
   useEffect(() => {
     console.error(error);
   }, [error]);
 
   return (
-    <div className="flex min-h-[50vh] flex-col justify-center">
-      <div className="inline-flex w-fit items-center gap-2 rounded-md border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger">
-        <TriangleAlert className="h-4 w-4" />
-        Page error
+    <section className="max-w-2xl space-y-5">
+      <WorkspaceHeading
+        title={zh ? "暂时无法加载项目页面" : "Could not load this project page"}
+        description={zh ? "你可以重试当前页面，或返回项目列表。" : "Retry the page or return to your project list."}
+      />
+      {error.digest ? <p className="font-mono text-xs text-muted-foreground">{zh ? "错误编号" : "Error reference"} {error.digest}</p> : null}
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" onClick={() => unstable_retry()}>
+          <RefreshCw aria-hidden />{zh ? "重试" : "Retry"}
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/${locale}/app/projects`}><ArrowLeft aria-hidden />{zh ? "返回项目列表" : "Back to projects"}</Link>
+        </Button>
       </div>
-      <h1 className="mt-6 max-w-2xl text-2xl font-semibold tracking-normal md:text-3xl">
-        项目页面暂时没有完成这次渲染。
-      </h1>
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
-        你可以重试当前页面，或返回项目列表。后台 Trace 会保留这次错误的诊断线索。
-      </p>
-      {error.digest ? <p className="mt-3 font-mono text-xs text-faint">Digest: {error.digest}</p> : null}
-      <div className="mt-8 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={reset}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
-        >
-          <RefreshCw className="h-4 w-4" />
-          重试
-        </button>
-        <Link
-          href=".."
-          className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium transition hover:bg-muted"
-        >
-          返回项目列表
-        </Link>
-      </div>
-    </div>
+    </section>
   );
 }

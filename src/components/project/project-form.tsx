@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Check, Globe2, Loader2, PackageCheck, UserRound } from "lucide-react";
 
@@ -16,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 type EntityType = "BRAND" | "PERSON" | "WEBSITE" | "PRODUCT";
 type WizardLocale = "zh-CN" | "en";
+type SubmissionError = { message: string; requiresCheck?: boolean };
 
 const entityTypes: { key: EntityType; icon: typeof Building2 }[] = [
   { key: "BRAND", icon: Building2 },
@@ -41,8 +43,23 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
   // explicitly override it.
   const [languageOverride, setLanguageOverride] = useState<string | null>(null);
   const [competitors, setCompetitors] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<SubmissionError | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
+  const submissionPending = useRef(false);
+  const requiresCheck = formError?.requiresCheck === true;
+  const inputsLocked = isSubmitting || requiresCheck || createdProjectId !== null;
+  const zh = safeLocale === "zh-CN";
+  const projectsPath = `/${safeLocale}/app/projects`;
+  const createUnconfirmed = zh
+    ? "暂时无法确认项目是否已保存。请先到项目列表查看，再决定是否重新创建。"
+    : "Could not confirm that the project was saved. Check your projects before creating it again.";
+  const startError = zh
+    ? "项目已保存，但采样启动请求被拒绝。你可以重试或打开项目。"
+    : "The project was saved, but the sampling request was rejected. Retry or open the project.";
+  const startUnconfirmed = zh
+    ? "项目已保存，暂时无法确认采样是否已启动。请打开项目查看采样状态。"
+    : "The project was saved. Open it to check whether sampling started.";
 
   const detectedLanguage = useMemo(
     () => detectAuditLanguage([subjectName, industry, targetMarket, desiredUnderstanding].join(" "), safeLocale),
@@ -68,10 +85,7 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
     return subjectName.trim().length > 0;
   }, [domain, industry, requiresWebsite, step, subjectName, targetMarket]);
 
-  async function submit() {
-    setFormError(null);
-    setIsSubmitting(true);
-
+  async function createProject(): Promise<string | null> {
     const comparisonInputs = parseComparisonNames(competitors).map((name) => ({
       name,
       domain: "",
@@ -101,27 +115,56 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
       }),
     });
     const payload = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      setIsSubmitting(false);
-      setFormError(payload?.error ?? copy.error);
-      return;
+    if (response.status === 201 && typeof payload?.project?.id === "string" && payload.project.id.trim()) {
+      return payload.project.id;
     }
+    const error = getRejectedRequestError(response, payload);
+    setFormError(error ? { message: error } : { message: createUnconfirmed, requiresCheck: true });
+    return null;
+  }
 
-    const projectId = payload.project.id as string;
-    const diagnosis = await fetch(`/api/projects/${projectId}/diagnosis/start`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-    });
-
-    if (!diagnosis.ok) {
-      const diagnosisPayload = await diagnosis.json().catch(() => null);
-      setIsSubmitting(false);
-      setFormError(diagnosisPayload?.error ?? copy.error);
-      return;
+  async function submit() {
+    if (submissionPending.current || requiresCheck) return;
+    submissionPending.current = true;
+    setFormError(null);
+    setIsSubmitting(true);
+    let projectId = createdProjectId;
+    let navigating = false;
+    try {
+      if (projectId) {
+        const statusResponse = await fetch(`/api/projects/${projectId}/diagnosis/status`, { cache: "no-store" });
+        const status = await statusResponse.json().catch(() => null);
+        if (statusResponse.ok && (typeof status?.job?.id === "string" || typeof status?.latestRun?.id === "string")) {
+          router.push(`${projectsPath}/${projectId}/runs`);
+          navigating = true;
+          return;
+        }
+        if (!statusResponse.ok || status?.job !== null || status?.latestRun !== null) {
+          setFormError({ message: startUnconfirmed, requiresCheck: true });
+          return;
+        }
+      } else {
+        projectId = await createProject();
+        if (!projectId) return;
+        setCreatedProjectId(projectId);
+      }
+      const diagnosis = await fetch(`/api/projects/${projectId}/diagnosis/start`, { method: "POST" });
+      const payload = await diagnosis.json().catch(() => null);
+      if (diagnosis.status !== 202 || typeof payload?.job?.id !== "string" || !payload.job.id.trim()) {
+        const error = getRejectedRequestError(diagnosis, payload);
+        setFormError(error ? { message: `${startError} ${error}` } : { message: startUnconfirmed, requiresCheck: true });
+        return;
+      }
+      router.push(`${projectsPath}/${projectId}/dashboard`);
+      navigating = true;
+    } catch {
+      setFormError({ message: projectId ? startUnconfirmed : createUnconfirmed, requiresCheck: true });
+    } finally {
+      if (!navigating) {
+        submissionPending.current = false;
+        setIsSubmitting(false);
+      }
     }
-
-    router.push(`/${safeLocale}/app/projects/${projectId}/dashboard`);
   }
 
   return (
@@ -136,18 +179,18 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
             key={label}
             type="button"
             aria-current={index === step ? "step" : undefined}
-            disabled={index > step}
+            disabled={index >= step || inputsLocked}
             onClick={() => index < step && setStep(index)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-lg px-2 py-3 text-left text-xs transition-[background-color,color] duration-150 disabled:cursor-default sm:gap-3 sm:px-3 sm:text-sm",
+              "flex w-full items-center gap-2 rounded-sm border border-transparent px-2 py-3 text-left text-xs transition-[background-color,color] duration-150 disabled:cursor-default sm:gap-3 sm:px-3 sm:text-sm",
               index === step
-                ? "bg-accent text-primary"
+                ? "border-border bg-accent text-accent-foreground"
                 : index < step
                   ? "text-foreground hover:bg-accent"
                   : "text-faint",
             )}
           >
-            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-[10px]", index === step ? "border-primary bg-primary text-white" : index < step ? "border-success/30 bg-success/10 text-success" : "border-border")}>
+            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-sm border font-mono text-[10px]", index === step ? "border-primary bg-primary text-primary-foreground" : index < step ? "border-success/30 bg-success/10 text-success" : "border-border")} aria-hidden>
               {index < step ? <Check className="size-3" /> : index + 1}
             </span>
             <span className="font-medium">{label}</span>
@@ -159,13 +202,13 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
         </p>
       </aside>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-        <div className="border-b border-border bg-muted/35 px-5 py-3 text-xs text-muted-foreground sm:px-7">
-          <span className="font-mono text-primary">{String(step + 1).padStart(2, "0")}</span>
+      <div className="rounded-sm border border-border bg-card">
+        <div className="border-b border-border bg-secondary px-5 py-3 font-mono text-xs text-muted-foreground sm:px-7" aria-hidden>
+          <span className="text-primary">{String(step + 1).padStart(2, "0")}</span>
           <span className="mx-2 text-border-strong">/</span>
           {String(copy.steps.length).padStart(2, "0")} · {copy.steps[step]}
         </div>
-        <div className="min-h-[450px] p-5 sm:p-7">
+        <div className="p-5 sm:min-h-[360px] sm:p-7">
         {step === 0 ? (
           <section>
             <h2 className="text-lg font-semibold">{copy.entityType}</h2>
@@ -180,9 +223,9 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
                     type="button"
                     aria-pressed={active}
                     className={cn(
-                      "rounded-xl border p-4 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985]",
+                      "rounded-sm border p-4 text-left transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                       active
-                        ? "border-primary/40 bg-primary/10 shadow-sm"
+                        ? "border-primary bg-accent text-accent-foreground"
                         : "border-border bg-card hover:border-border-strong hover:bg-muted",
                     )}
                     onClick={() => setEntityType(item.key)}
@@ -287,6 +330,7 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
               <Field label={copy.projectName} optional optionalLabel={contextConfig.optionalLabel}>
                 <Input
                   aria-label={copy.projectName}
+                  disabled={inputsLocked}
                   value={projectName}
                   onChange={(event) => setProjectName(event.target.value)}
                   placeholder={generatedProjectName}
@@ -298,6 +342,7 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
               <Field label={contextConfig.comparisonLabel} optional optionalLabel={contextConfig.optionalLabel}>
                 <Input
                   aria-label={contextConfig.comparisonLabel}
+                  disabled={inputsLocked}
                   value={competitors}
                   onChange={(event) => setCompetitors(event.target.value)}
                   placeholder={contextConfig.comparisonPlaceholder}
@@ -305,7 +350,7 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
                 <p className="text-xs leading-5 text-faint">{contextConfig.comparisonHelp}</p>
               </Field>
             </div>
-            <div className="rounded-lg border border-border bg-muted p-4">
+            <div className="rounded-sm border border-border bg-muted p-4">
               <Badge className="text-dim" variant="outline">
                 {copy.types[entityType]}
               </Badge>
@@ -317,32 +362,49 @@ export function ProjectForm({ locale = "zh-CN" }: { locale?: string }) {
         ) : null}
         </div>
 
-        {formError ? <p className="mx-5 mb-4 text-sm text-danger sm:mx-7">{formError}</p> : null}
+        {formError ? <p role="alert" className="mx-5 mb-4 border-l-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger sm:mx-7">{formError.message}</p> : null}
 
-        <div className="flex justify-between gap-3 border-t border-border bg-muted/25 px-5 py-4 sm:px-7">
+        <div className="flex flex-wrap justify-between gap-3 border-t border-border bg-secondary px-5 py-4 sm:px-7">
+        {createdProjectId ? (
+          <Button asChild variant="outline" className="rounded-sm">
+            <Link href={`${projectsPath}/${createdProjectId}/runs`}>{zh ? "打开项目" : "Open project"}</Link>
+          </Button>
+        ) : requiresCheck ? (
+          <Button asChild variant="outline" className="rounded-sm">
+            <Link href={projectsPath}>{zh ? "查看项目列表" : "View projects"}</Link>
+          </Button>
+        ) : (
         <Button
           type="button"
           variant="outline"
+          className="rounded-sm"
           disabled={step === 0 || isSubmitting}
           onClick={() => setStep((current) => Math.max(0, current - 1))}
         >
           {copy.back}
         </Button>
+        )}
         {step < 2 ? (
-          <Button type="button" disabled={!canContinue} onClick={() => setStep((current) => current + 1)}>
+          <Button type="button" className="rounded-sm" disabled={!canContinue} onClick={() => setStep((current) => current + 1)}>
             {copy.next}
             <ArrowRight className="h-4 w-4" />
           </Button>
-        ) : (
-          <Button type="button" disabled={!canContinue || isSubmitting} onClick={submit}>
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {isSubmitting ? copy.creating : copy.startDiagnosis}
+        ) : requiresCheck ? null : (
+          <Button type="button" className="rounded-sm" disabled={!canContinue || isSubmitting} aria-busy={isSubmitting} onClick={submit}>
+            {isSubmitting ? <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> : null}
+            {isSubmitting ? (createdProjectId ? (zh ? "正在启动采样…" : "Starting sampling…") : copy.creating)
+              : createdProjectId ? (zh ? "重试采样" : "Retry sampling") : copy.startDiagnosis}
           </Button>
         )}
         </div>
       </div>
     </div>
   );
+}
+
+function getRejectedRequestError(response: Response, payload: { error?: unknown } | null) {
+  const definitiveStatuses = [400, 401, 402, 403, 404, 409, 422, 429];
+  return definitiveStatuses.includes(response.status) && typeof payload?.error === "string" ? payload.error : null;
 }
 
 function Field({

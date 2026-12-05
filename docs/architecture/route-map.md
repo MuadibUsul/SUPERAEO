@@ -1,108 +1,47 @@
-# CIP Route Map
+# CIP route map
 
-Last updated: 2026-05-21
+The Next.js App Router owns page and API entry points in `src/app`. Localized routes share the `src/app/[locale]` tree. Supported prefixes are `zh-CN` and `en`. The root URL redirects to `/zh-CN`.
 
-## Canonical Route Trees
+## Pages
 
-### Public Website
+| Surface | Routes | Ownership |
+| --- | --- | --- |
+| Public site | `/`, `/product`, `/use-cases`, `/pricing` | Pages in `src/app/[locale]`, public navigation in `src/components/layout`, marketing components in `src/components/marketing` |
+| Method and publication | `/methodology`, `/benchmarks`, `/benchmarks/sample`, `/case-studies`, `/security`, `/privacy`, `/changelog` | Localized trust pages and the request-time study sample |
+| Entry and identity | `/start`, `/login`, `/signup` | Localized pages and components in `src/components/auth` |
+| Project selection | `/app`, `/app/projects`, `/app/projects/new` | Customer layout requires a session. `/app` redirects to `/app/projects`. |
+| Operator console | `/admin` and `/admin/` followed by `users`, `organizations`, `projects`, `ai-providers`, `models`, `prompts`, `routing`, `queues`, `logs`, `usage`, `audit-logs`, or `system` | Operator layout requires an admin page session. The app and admin share `AppShell`. |
+| Public verification | `/verify/:token` | Unlocalized report verification page backed by `src/server/evidence/evidence-service.ts` |
+| Visualization harness | `/nebula-lab` | Unlocalized, unlinked inspection page with synthetic data |
 
-The public website is the unauthenticated product surface.
+Paths in the first five rows are relative to `/:locale`.
 
-- `/:locale`
-- `/:locale/start`
-- `/:locale/login`
-- `/:locale/signup`
-- `/:locale/product`
-- `/:locale/use-cases`
+Project routes live under `/:locale/app/projects/:projectId`. The index redirects to `/dashboard`. Organize links through `src/components/layout/project-workflow-nav.tsx` and keep desktop and mobile access aligned.
 
-The public homepage should stay focused on the Semantic Nebula showcase and the primary audit CTA.
+| Project navigation | Route suffixes |
+| --- | --- |
+| Workspace | `dashboard`, `semantic-nebula`, `opportunities`, `content` (evidence-based drafts, approval, publishing receipts and link checks) |
+| Analyze and validate | `runs`, `evidence`, `proof`, `reports` |
+| Explore analysis | `semantic-coverage`, `question-territory`, `alerts` |
+| Project settings | `settings`, `entity`, `competitors`, `keywords`, `queries` |
 
-### Customer App
+Compatibility redirects in `next.config.ts` map `/projects` and `/projects/:path*` to their Chinese equivalents under `/zh-CN/app/projects`.
 
-The customer app is the authenticated AI cognition audit workspace.
+## API and data boundaries
 
-- `/:locale/app`
-- `/:locale/app/projects`
-- `/:locale/app/projects/new`
-- `/:locale/app/projects/:projectId/dashboard`
-- `/:locale/app/projects/:projectId/semantic-nebula`
-- `/:locale/app/projects/:projectId/opportunities`
-- `/:locale/app/projects/:projectId/question-territory`
-- `/:locale/app/projects/:projectId/reports`
-- `/:locale/app/projects/:projectId/evidence`
-- `/:locale/app/projects/:projectId/settings`
+| Routes | Responsibilities |
+| --- | --- |
+| `/api/auth/*` | Login, logout, signup, and session lookup |
+| `/api/projects`, `/api/projects/:projectId/*` | Project settings, diagnosis, semantic views, evidence and source snapshots, experiments, reports, and share management |
+| `/api/billing/checkout`, `/api/billing/paypal/capture`, `/api/billing/webhooks/:provider` | Owner checkout, PayPal capture, and signature-verified payment, refund, and reversal records |
+| `/api/probe-runs/*`, `/api/runs/:runId/execute` | Project sampling and run operations |
+| `/api/admin/*` | Operator tools with route-level role checks |
+| `/api/public/verify/:token`, `/api/public/keys/:kid` | Public signature verification and key lookup |
 
-Customer-facing product pages should prioritize insights, evidence, and next actions. Technical workflow pages belong under Settings > Advanced.
+- Page and API authorization both live at the server boundary. Use `src/server/auth/session.ts` for session and role checks and `src/server/data/projects.ts` for project access. New project reads and writes must scope records to the authorized project.
+- Keep reusable domain work under `src/server`. Server-rendered routes can call these services directly. Keep interactive controls, filters, polling, and actions close to the page or shared feature component.
+- Evidence and report manifests use `src/server/evidence`. Browsing raw responses, opening source snapshots, and exporting private evidence require project access. Public verification exposes a redacted signed manifest under the report share rules. The signature establishes integrity of the issued manifest. The underlying claims still depend on sample scope and supporting evidence.
+- The bilingual homepage is generated at build time with a labeled demo. The public study sample reads the newest overall snapshot of the active project selected by `HOME_FEATURED_PROJECT_ID` at request time through `src/server/semantic-nebula/featured-nebula.ts`. Configure this variable only for a project approved for ongoing public disclosure. The public figure exposes the subject and selected derived labels, classes, and strengths. Private graph interaction and evidence stay in the project workspace.
+- `/sitemap.xml` lists the indexable marketing and trust routes with language alternates using the configured public origin. The study sample is marked noindex because its publication can change. The discovery routes never read project data.
 
-### Operator Admin
-
-The operator admin is the internal operations console.
-
-- `/:locale/admin`
-- `/:locale/admin/users`
-- `/:locale/admin/organizations`
-- `/:locale/admin/projects`
-- `/:locale/admin/ai-providers`
-- `/:locale/admin/models`
-- `/:locale/admin/prompts`
-- `/:locale/admin/routing`
-- `/:locale/admin/queues`
-- `/:locale/admin/logs`
-- `/:locale/admin/usage`
-- `/:locale/admin/audit-logs`
-- `/:locale/admin/system`
-
-Admin pages may expose provider, routing, queue, usage, and trace details that should not appear in the normal customer experience.
-
-## API Route Groups
-
-### Auth
-
-- `/api/auth/login`
-- `/api/auth/logout`
-- `/api/auth/me`
-- `/api/auth/signup`
-
-### Customer Projects
-
-- `/api/projects`
-- `/api/projects/:projectId`
-- `/api/projects/:projectId/diagnosis/start`
-- `/api/projects/:projectId/diagnosis/status`
-- `/api/projects/:projectId/semantic-nebula`
-- `/api/projects/:projectId/opportunities`
-- `/api/projects/:projectId/question-territory`
-- `/api/projects/:projectId/reports`
-- `/api/projects/:projectId/runs`
-
-### Brand Probes
-
-- `/api/probe-runs`
-- `/api/probe-runs/:runId`
-- `/api/probe-runs/:runId/probes`
-- `/api/probe-runs/:runId/responses`
-- `/api/probe-runs/:runId/signals`
-- `/api/probe-runs/:runId/retry-failed`
-
-### Admin
-
-- `/api/admin/*`
-
-Admin API routes must require operator roles. Write endpoints should require `platform_owner` or `operator_admin`.
-
-## Legacy Route Tree
-
-`src/app/(app)` still exists and should be treated as legacy.
-
-Rules for future work:
-
-- Do not add new features to `src/app/(app)`.
-- Do not use legacy pages as source of truth for UX decisions.
-- Prefer redirecting or deleting legacy pages once the localized route tree is verified.
-- Any remaining useful component logic should be moved into shared components before removal.
-
-## Product Boundary
-
-Public and customer routes should describe observable answer space, semantic neighborhoods, evidence-backed cognition maps, and answer inclusion opportunities.
-
-Avoid customer-facing language that implies hidden model access, ranking manipulation, or direct control over AI answers.
+When adding a route, use the appropriate tree above, provide both locale labels for localized navigation, and verify links, authorization, and evidence scope. See the [design system](../design-system.md) for visual and browser checks.

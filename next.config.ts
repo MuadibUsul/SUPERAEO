@@ -38,6 +38,17 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Versioned artwork and fonts can be cached for their full lifetime.
+      ...[
+        "/graphics/reference-vortex-08357211.svg",
+        "/graphics/reference-vortex-0434888e.avif",
+        "/graphics/reference-vortex-5a5076f0.avif",
+        "/fonts/geist-sans-91c5a51d.woff2",
+        "/fonts/geist-mono-6ff72ec3.woff2",
+      ].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      })),
     ];
   },
   async redirects() {

@@ -9,7 +9,9 @@ import { StatusCallout } from "@/components/ui/status-callout";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { normalizeLocale } from "@/i18n/config";
 import { getAIReadiness } from "@/server/ai/readiness";
+import { canWriteCustomerData } from "@/server/auth/roles";
 import { requirePageSession } from "@/server/auth/session";
+import { prepareContentRetest } from "@/server/content-remediation/retest";
 import { getProject } from "@/server/data/projects";
 import { getPrisma } from "@/server/db";
 
@@ -17,9 +19,10 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ locale: string; projectId: string }>;
+  searchParams: Promise<{ contentItem?: string | string[] }>;
 };
 
-export default async function RunsPage({ params }: PageProps) {
+export default async function RunsPage({ params, searchParams }: PageProps) {
   const { locale: rawLocale, projectId } = await params;
   const locale = normalizeLocale(rawLocale);
   const session = await requirePageSession(locale);
@@ -38,7 +41,10 @@ export default async function RunsPage({ params }: PageProps) {
   }
 
   const prisma = getPrisma();
-  const [runs, queryCount, aiReadiness] = await Promise.all([
+  const { contentItem } = await searchParams;
+  const zh = locale === "zh-CN";
+  const hasContentItem = typeof contentItem === "string" && contentItem.length <= 100;
+  const [runs, queryCount, aiReadiness, retest] = await Promise.all([
     prisma.samplingRun.findMany({
       where: { projectId },
       orderBy: { createdAt: "desc" },
@@ -46,6 +52,9 @@ export default async function RunsPage({ params }: PageProps) {
     }),
     prisma.aeoQuery.count({ where: { projectId } }),
     getAIReadiness(),
+    hasContentItem
+      ? prepareContentRetest(projectId, contentItem, state.data.subjects.find((subject) => subject.isPrimary)?.id)
+      : null,
   ]);
 
   const disableCreate = queryCount === 0 || !aiReadiness.ready;
@@ -86,6 +95,28 @@ export default async function RunsPage({ params }: PageProps) {
               : "Redis is not configured, so runs will not enter a background queue. Execute will fall back to direct in-request sampling."
           }
         />
+      ) : null}
+
+      {hasContentItem ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{zh ? "内容发布后的定向复测" : "Targeted retest after publication"}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {retest ? (
+              <>
+                <p className="text-sm text-muted-foreground">{zh ? "已选中原运行中与这条内容匹配的问题，并预填该运行记录的采样设置。" : "The questions and recorded sampling settings are prefilled from the source run."}</p>
+                <ul className="list-disc space-y-1 ps-5 text-sm">{retest.queries.map((query) => <li key={query}>{query}</li>)}</ul>
+                <CreateRunButton
+                  projectId={projectId}
+                  disabled={disableCreate || !canWriteCustomerData(session.role)}
+                  disabledReason={disableCreate ? runWarning : null}
+                  preset={{ label: zh ? "创建定向复测" : "Create targeted retest", request: retest.request }}
+                />
+              </>
+            ) : <p className="text-sm text-muted-foreground">{zh ? "这条内容没有可直接复用的历史采样问题。可以从下方创建新的基线运行。" : "No matching question from a completed source run is available. You can create a new baseline below."}</p>}
+          </CardContent>
+        </Card>
       ) : null}
 
       <Card className="overflow-hidden border-border/70 bg-card/80">

@@ -1,50 +1,40 @@
-import { unstable_cache } from "next/cache";
-
+import { adaptNebulaNodes, type UniverseNode } from "@/components/semantic-intelligence/universe-adapter";
 import { getPrisma, isDatabaseConfigured } from "@/server/db";
+import { asRecord } from "@/server/utils/coerce";
 
-export type FeaturedNebula = {
-  projectId: string;
+type FeaturedNebula = {
   subjectName: string;
-  nodeJson: unknown;
+  nodes: Pick<UniverseNode, "label" | "type" | "strength">[];
 };
 
-/**
- * The semantic field the marketing hero shows. HOME_FEATURED_PROJECT_ID pins a
- * specific project; without it the newest OVERALL snapshot wins, so a fresh
- * deployment still fronts real data instead of the demo field.
- *
- * Cached because the node payload is large and the field only changes when an
- * audit materializes a new snapshot.
- */
-export const getFeaturedNebula = unstable_cache(
-  async (): Promise<FeaturedNebula | null> => {
-    if (!isDatabaseConfigured()) return null;
+const FEATURED_NODE_LIMIT = 96;
 
-    try {
-      const projectId = process.env.HOME_FEATURED_PROJECT_ID?.trim();
-      const snapshot = await getPrisma().semanticNebulaSnapshot.findFirst({
-        where: { scope: "OVERALL", ...(projectId ? { projectId } : {}) },
-        orderBy: { createdAt: "desc" },
-        select: {
-          projectId: true,
-          nodeJson: true,
-          subject: { select: { displayName: true } },
-          project: { select: { brandName: true } },
-        },
-      });
-      if (!snapshot) return null;
+export async function getFeaturedNebula(): Promise<FeaturedNebula | null> {
+  const projectId = process.env.HOME_FEATURED_PROJECT_ID?.trim();
+  if (!projectId || !isDatabaseConfigured()) return null;
 
-      const subjectName = snapshot.subject.displayName.trim() || snapshot.project.brandName;
-      const nodes = Array.isArray(snapshot.nodeJson) ? snapshot.nodeJson : [];
-      if (!subjectName || nodes.length === 0) return null;
+  try {
+    // A deleted project must stop appearing without waiting for a cache expiry.
+    const snapshot = await getPrisma().semanticNebulaSnapshot.findFirst({
+      where: { projectId, scope: "OVERALL", project: { deletedAt: null } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        nodeJson: true,
+        subject: { select: { displayName: true } },
+        project: { select: { brandName: true } },
+      },
+    });
+    if (!snapshot || !Array.isArray(snapshot.nodeJson)) return null;
 
-      return { projectId: snapshot.projectId, subjectName, nodeJson: snapshot.nodeJson };
-    } catch {
-      // The hero is decoration: a missing or unreachable database must degrade to
-      // the demo field, never fail the landing page.
-      return null;
-    }
-  },
-  ["home-featured-nebula"],
-  { revalidate: 300 },
-);
+    const subjectName = snapshot.subject.displayName.trim() || snapshot.project.brandName.trim();
+    const validRows = snapshot.nodeJson.filter((value) => {
+      const { term, normalizedTerm } = asRecord(value);
+      return typeof (term ?? normalizedTerm) === "string";
+    });
+    const nodes = adaptNebulaNodes(validRows, FEATURED_NODE_LIMIT, undefined, false)
+      .map(({ label, type, strength }) => ({ label, type, strength }));
+    return subjectName && nodes.length > 0 ? { subjectName, nodes } : null;
+  } catch {
+    return null;
+  }
+}

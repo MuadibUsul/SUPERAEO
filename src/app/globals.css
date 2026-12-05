@@ -67,32 +67,30 @@
   --radius-4xl: calc(var(--radius) * 2.4);
 }
 
-/* ============================================================================
-   SPECTRUM — light variant.
-   The signature is the dark world (below); light stays available for reports,
-   print and daytime use. Spectral hues are darkened here for contrast on paper.
-============================================================================ */
-:root {
-  --background: #f8f9fb;
-  --foreground: #20222b;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.23 0.02 274);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.23 0.02 274);
-  --primary: #5b52cf;
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.968 0.004 274);
-  --secondary-foreground: oklch(0.3 0.02 274);
-  --muted: oklch(0.968 0.004 274);
-  --muted-foreground: oklch(0.52 0.02 274);
-  --accent: oklch(0.955 0.008 230);
-  --accent-foreground: oklch(0.3 0.04 230);
-  --destructive: oklch(0.58 0.2 20);
-  --border: oklch(0.922 0.005 274);
-  --border-strong: oklch(0.87 0.008 274);
-  --input: oklch(0.9 0.007 274);
-  --ring: oklch(0.58 0.13 218 / 45%);
-  --radius: 0.75rem;
+/* Shared paper surface. The spectrum is reserved for model and evidence charts. */
+:root,
+.evidence-paper {
+  color-scheme: light;
+  --background: #f1eee7;
+  --foreground: #232323;
+  --card: #f8f6ef;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #252522;
+  --primary-foreground: #fffdf7;
+  --secondary: #e6e2d8;
+  --secondary-foreground: var(--foreground);
+  --muted: #e6e2d8;
+  --muted-foreground: #5b5a55;
+  --accent: #e2ded2;
+  --accent-foreground: var(--foreground);
+  --destructive: #a43a32;
+  --border: #d2cfc4;
+  --border-strong: #a9a69b;
+  --input: #ada99d;
+  --ring: #5a594f;
+  --radius: 0.375rem;
 
   /* Spectrum stops (darkened for white ground) */
   --sp-magenta: oklch(0.55 0.22 356);
@@ -111,17 +109,17 @@
   --warning: oklch(0.62 0.13 72);
   --danger: oklch(0.58 0.2 20);
 
-  --sidebar: oklch(0.988 0.003 275);
-  --sidebar-foreground: oklch(0.23 0.02 274);
-  --sidebar-primary: oklch(0.58 0.13 218);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.955 0.008 230);
-  --sidebar-accent-foreground: oklch(0.3 0.04 230);
-  --sidebar-border: oklch(0.922 0.005 274);
-  --sidebar-ring: oklch(0.58 0.13 218 / 45%);
+  --sidebar: #eae7df;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 
-  --shadow-sm: 0 1px 2px oklch(0.2 0.02 274 / 5%), 0 1px 3px oklch(0.2 0.02 274 / 4%);
-  --shadow-md: 0 1px 3px oklch(0.2 0.02 274 / 6%), 0 8px 24px -12px oklch(0.2 0.02 274 / 12%);
+  --shadow-sm: 0 1px 2px #2323230d;
+  --shadow-md: 0 7px 22px -14px #23232333;
   --spectrum: linear-gradient(90deg,
     var(--sp-magenta), var(--sp-violet), var(--sp-blue), var(--sp-cyan), var(--sp-mint));
 }
@@ -265,104 +263,10 @@
     letter-spacing: -0.045em;
   }
 
-  .workspace-shell {
-    color-scheme: light;
-    --background: #f8f9fb;
-    --foreground: oklch(0.22 0.018 258);
-    --card: oklch(0.995 0.002 255);
-    --card-foreground: var(--foreground);
-    --popover: oklch(1 0 0);
-    --popover-foreground: var(--foreground);
-    --primary: #5b52cf;
-    --primary-foreground: oklch(0.99 0 0);
-    --secondary: oklch(0.95 0.006 255);
-    --secondary-foreground: oklch(0.29 0.02 258);
-    --muted: #f1f2f6;
-    --muted-foreground: oklch(0.5 0.018 258);
-    --accent: #eeecfa;
-    --accent-foreground: oklch(0.27 0.035 230);
-    --border: #e5e6ed;
-    --border-strong: oklch(0.8 0.014 255);
-    --input: oklch(0.87 0.01 255);
-    --ring: oklch(0.5 0.125 218 / 38%);
-    --success: oklch(0.5 0.13 160);
-    --warning: oklch(0.59 0.13 70);
-    --danger: oklch(0.55 0.19 22);
-    --sidebar: oklch(0.99 0.002 255);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: var(--accent);
-    --sidebar-accent-foreground: var(--accent-foreground);
-    --sidebar-border: var(--border);
-    --sidebar-ring: var(--ring);
-    --shadow-sm: 0 1px 2px oklch(0.2 0.02 255 / 5%);
-    --shadow-md: 0 1px 3px oklch(0.2 0.02 255 / 6%), 0 16px 40px -24px oklch(0.2 0.02 255 / 18%);
-    min-height: 100vh;
+  .evidence-paper {
     color: var(--foreground);
     background: var(--background);
   }
-
-  .workspace-shell .app-canvas {
-    background-image: none;
-  }
-
-.evidence-paper {
-  color-scheme: light;
-    --background: oklch(0.982 0.004 260);
-    --foreground: oklch(0.22 0.018 265);
-    --card: oklch(0.995 0.003 260);
-    --card-foreground: var(--foreground);
-    --popover: oklch(0.995 0.003 260);
-    --popover-foreground: var(--foreground);
-    --muted: oklch(0.96 0.006 260);
-    --muted-foreground: oklch(0.48 0.018 260);
-    --border: oklch(0.88 0.01 260);
-    --border-strong: oklch(0.78 0.016 260);
-    --primary: oklch(0.48 0.13 220);
-    --primary-foreground: white;
-    --success: oklch(0.48 0.13 162);
-    --warning: oklch(0.56 0.13 72);
-    --danger: oklch(0.52 0.18 20);
-    color: var(--foreground);
-    background: oklch(0.982 0.004 260);
-  }
-}
-
-.dark .workspace-shell,
-.dark body:has(.workspace-shell) {
-  color-scheme: light;
-  --background: oklch(0.975 0.004 255);
-  --foreground: oklch(0.22 0.018 258);
-  --card: oklch(0.995 0.002 255);
-  --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
-  --popover-foreground: var(--foreground);
-  --primary: oklch(0.5 0.125 218);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.006 255);
-  --secondary-foreground: oklch(0.29 0.02 258);
-  --muted: oklch(0.95 0.006 255);
-  --muted-foreground: oklch(0.5 0.018 258);
-  --accent: oklch(0.94 0.014 222);
-  --accent-foreground: oklch(0.27 0.035 230);
-  --border: oklch(0.895 0.009 255);
-  --border-strong: oklch(0.8 0.014 255);
-  --input: oklch(0.87 0.01 255);
-  --ring: oklch(0.5 0.125 218 / 38%);
-  --success: oklch(0.5 0.13 160);
-  --warning: oklch(0.59 0.13 70);
-  --danger: oklch(0.55 0.19 22);
-  --sidebar: oklch(0.99 0.002 255);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-  --shadow-sm: 0 1px 2px oklch(0.2 0.02 255 / 5%);
-  --shadow-md: 0 1px 3px oklch(0.2 0.02 255 / 6%), 0 16px 40px -24px oklch(0.2 0.02 255 / 18%);
 }
 
 @keyframes spectrum-fade-in {
@@ -370,33 +274,10 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.workspace-sidebar { background: #f3f4f8; }
-.workspace-nav-link {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-height: 40px;
-  padding: 0.6rem 0.75rem;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--muted-foreground);
-  transition: color 140ms ease, background-color 140ms ease;
-}
-.workspace-nav-link.pl-10 { padding-left: 2.5rem; }
-.workspace-nav-link:hover { background: var(--muted); color: var(--foreground); }
-.workspace-nav-link.is-active { background: #e9e7f7; color: #5045b9; font-weight: 600; }
-.workspace-shell .text-faint { color: var(--muted-foreground); }
-.project-heading { padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; background: var(--card); padding: 12px 18px; border: 2px solid var(--primary); border-radius: 8px; }
 .skip-link:focus { top: 12px; }
 a:focus-visible, summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 summary::-webkit-details-marker { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

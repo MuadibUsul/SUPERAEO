@@ -2,6 +2,8 @@
 # image layers would be exposed to anyone with registry access.
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.production.example
 
 node_modules

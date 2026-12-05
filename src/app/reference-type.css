@@ -1,0 +1,22 @@
+@font-face {
+  font-family: "CIP Geist";
+  src: url("/fonts/geist-sans-91c5a51d.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2116, U+2190-2199, U+2212, U+221E, U+25A0-25FF, U+2800-28FF, U+FEFF;
+}
+
+@font-face {
+  font-family: "CIP Geist Mono";
+  src: url("/fonts/geist-mono-6ff72ec3.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2116, U+2190-2199, U+2212, U+221E, U+25A0-25FF, U+2800-28FF, U+FEFF;
+}
+
+:root {
+  --reference-sans: "CIP Geist", var(--font-sans);
+  --reference-mono: "CIP Geist Mono", var(--font-mono);
+}

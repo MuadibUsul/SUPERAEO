@@ -24,6 +24,7 @@ const EXEMPT_ROUTES = new Set(
     "auth/login",
     "auth/signup",
     "auth/logout",
+    "billing/webhooks/[provider]", // Incoming provider events are signature-verified.
   ].map((p) => `${p.split("/").join("##")}##route`),
 );
 

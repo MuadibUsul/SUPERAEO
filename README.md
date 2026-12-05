@@ -44,18 +44,22 @@ Runbooks:
 
 - Local validation: `docs/runbooks/local-validation.md`
 - Deployment readiness: `docs/runbooks/deployment-readiness.md`
+- Current routes and data boundaries: `docs/architecture/route-map.md`
+- Interface rules and browser checks: `docs/design-system.md`
 
 ## Environment Variables
 
 - `DATABASE_URL`: PostgreSQL connection string.
 - `ENCRYPTION_KEY`: secret used to encrypt provider API keys.
-- `APP_BASE_URL`: local or deployed base URL.
+- `APP_BASE_URL`: local or deployed base URL. Set it in production for the live sitemap and crawler metadata, and during the site build for absolute homepage canonical and language URLs.
+- `CIP_SALES_EMAIL`: optional public inbox for Pro and Scale enrollment inquiries. The inquiry opens an email draft for the visitor. The deployment operator still activates paid plans.
 - `OPENAI_API_KEY` and `PERPLEXITY_API_KEY`: optional placeholders; provider keys are managed in the operator console.
 - `REDIS_URL`: optional, enables BullMQ queues and the worker process.
 - `QDRANT_URL`, `QDRANT_API_KEY`: optional semantic vector layer configuration.
 - `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`: optional graph intelligence configuration.
 - `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_ACCESS_KEY_ID`, `OBJECT_STORAGE_SECRET_ACCESS_KEY`, `OBJECT_STORAGE_BUCKET`: optional S3-compatible artifact storage.
 - `COGNITIVE_SERVICE_URL`, `COGNITIVE_SERVICE_API_KEY`: optional external FastAPI cognitive analysis service.
+- `HOME_FEATURED_PROJECT_ID`: optional exact project ID for `/:locale/benchmarks/sample`. Configure it only for a project approved for ongoing public disclosure. That page reads the newest available overall snapshot of the active project and falls back to labeled synthetic data when unavailable. The cacheable homepage always shows the demo.
 
 ## Product Boundary
 

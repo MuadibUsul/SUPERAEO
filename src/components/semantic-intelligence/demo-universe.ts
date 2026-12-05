@@ -1,48 +1,49 @@
-/**
- * A deterministic demo semantic field for the marketing hero — a believable
- * "how AI sees a brand" universe when there's no real project yet. Shaped like
- * stored nebula nodes and run through the same adapter, so it lays out exactly
- * like real data.
- */
-import { adaptNebulaNodes, type UniverseNode } from "@/components/semantic-intelligence/universe-adapter";
+import type { Locale } from "@/i18n/config";
+import type { UniverseNode, UniverseType } from "./universe-adapter";
 
-type Seed = { term: string; termType: string; polarity: string; gravity: number; freq: number; ctx?: Record<string, unknown> };
+type DemoTerm = [english: string, chinese: string, strength: number];
 
-const OWNED: Array<[string, number, number]> = [
-  ["developer platform", 92, 88], ["fast integration", 84, 70], ["great documentation", 78, 66],
-  ["reliable uptime", 74, 60], ["open source", 70, 72], ["modern stack", 64, 54],
-  ["strong community", 60, 58], ["secure by default", 56, 50], ["clean API", 68, 62], ["self-serve", 52, 46],
-];
-const USECASE: Array<[string, number, number]> = [
-  ["team collaboration", 66, 58], ["real-time sync", 58, 52], ["automation", 62, 60],
-  ["data pipelines", 54, 48], ["reporting", 50, 44], ["access control", 46, 40], ["onboarding", 60, 50], ["migration", 42, 38],
-];
-const COMPETITOR: Array<[string, number, number]> = [
-  ["incumbent suite", 44, 76], ["all-in-one rival", 40, 64], ["enterprise vendor", 36, 58],
-  ["legacy platform", 30, 50], ["cheaper alternative", 34, 46], ["open-source rival", 38, 52],
-];
-const RISK: Array<[string, number, number]> = [
-  ["name confusion", 58, 60], ["pricing unclear", 50, 52], ["learning curve", 44, 46],
-  ["enterprise readiness", 38, 40], ["support gaps", 34, 36], ["limited regions", 30, 32],
-];
+const termsByType = {
+  positive: [
+    ["Developer platform", "开发者平台", 0.92],
+    ["Fast integration", "快速集成", 0.84],
+    ["Clear documentation", "文档清晰", 0.78],
+    ["Reliable uptime", "稳定运行", 0.74],
+    ["Open source", "开源", 0.70],
+    ["Self-service", "自助接入", 0.52],
+  ],
+  opportunity: [
+    ["Team collaboration", "团队协作", 0.66],
+    ["Data pipelines", "数据管道", 0.64],
+    ["Automation", "流程自动化", 0.62],
+    ["Real-time sync", "实时同步", 0.58],
+    ["Access control", "访问控制", 0.46],
+    ["Migration", "系统迁移", 0.42],
+  ],
+  risk: [
+    ["Name confusion", "名称混淆", 0.58],
+    ["Unclear pricing", "定价不清晰", 0.50],
+    ["Learning curve", "学习成本", 0.44],
+    ["Enterprise readiness", "企业级交付", 0.38],
+    ["Limited support", "支持范围有限", 0.34],
+    ["Regional availability", "地区可用性", 0.32],
+  ],
+  competitor: [
+    ["Incumbent suite", "主流套件", 0.44],
+    ["All-in-one rival", "一体化平台", 0.40],
+    ["Open-source rival", "开源替代方案", 0.38],
+    ["Enterprise vendor", "企业服务商", 0.36],
+    ["Lower-cost option", "低成本方案", 0.34],
+    ["Legacy platform", "传统平台", 0.30],
+  ],
+} satisfies Partial<Record<UniverseType, DemoTerm[]>>;
 
-function seeds(): Seed[] {
-  const out: Seed[] = [];
-  for (const [term, gravity, freq] of OWNED) out.push({ term, termType: "POSITIVE", polarity: "POSITIVE", gravity, freq });
-  for (const [term, gravity, freq] of USECASE) out.push({ term, termType: "SCENARIO", polarity: "NEUTRAL", gravity, freq });
-  for (const [term, gravity, freq] of COMPETITOR) out.push({ term, termType: "COMPETITOR", polarity: "NEUTRAL", gravity, freq, ctx: { competitorContext: true } });
-  for (const [term, gravity, freq] of RISK) out.push({ term, termType: "RISK", polarity: "NEGATIVE", gravity, freq, ctx: { riskContext: true } });
-  return out;
-}
-
-export function demoUniverseNodes(): UniverseNode[] {
-  const nodeJson = seeds().map((s) => ({
-    term: s.term,
-    termType: s.termType,
-    polarity: s.polarity,
-    semanticGravity: s.gravity,
-    frequencyScore: s.freq,
-    context: s.ctx ?? {},
-  }));
-  return adaptNebulaNodes(nodeJson);
+export function demoUniverseNodes(locale: Locale): Pick<UniverseNode, "type" | "label" | "strength">[] {
+  return (Object.keys(termsByType) as (keyof typeof termsByType)[]).flatMap((type) =>
+    termsByType[type].map(([english, chinese, strength]) => ({
+      type,
+      label: locale === "zh-CN" ? chinese : english,
+      strength,
+    })),
+  );
 }

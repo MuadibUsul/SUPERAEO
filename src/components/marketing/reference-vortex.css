@@ -1,0 +1,129 @@
+.reference-vortex {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #232323;
+}
+
+.reference-vortex-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.reference-vortex-graphic {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 119.1svh);
+  max-width: none;
+  height: auto;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .reference-vortex-graphic { width: max(100%, 148.9svh); }
+}
+
+.reference-vortex:has(.reference-vortex-control:is(:active, [data-holding])) .reference-vortex-graphic {
+  scale: .94;
+}
+
+.reference-vortex-control {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline-offset: -4px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+.reference-vortex-control:focus-visible {
+  outline: 2px solid #f1eee7;
+}
+
+.reference-vortex-hint {
+  position: absolute;
+  inset: calc(50% + 20px) auto auto calc(50% + 20px);
+  display: grid;
+  visibility: hidden;
+  width: max-content;
+  font: 400 13px/17px var(--reference-mono, monospace);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.reference-vortex-hint > span {
+  grid-area: 1 / 1;
+  justify-self: start;
+  padding: 2px 3px;
+  background: #fff;
+  color: #232323;
+}
+
+.reference-vortex-control:is(:hover, :focus-visible, :active, [data-holding]) .reference-vortex-hint {
+  visibility: visible;
+}
+
+.reference-vortex-hint-tap,
+.reference-vortex-hint-hold,
+.reference-vortex-hint-release {
+  opacity: 0;
+}
+
+.reference-vortex-control:is(:active, [data-holding]) .reference-vortex-hint-click,
+.reference-vortex-control:is(:active, [data-holding]) .reference-vortex-hint-tap {
+  opacity: 0;
+}
+
+.reference-vortex-control:is(:active, [data-holding]) .reference-vortex-hint-hold {
+  animation: reference-vortex-hold 1.4s steps(1, end);
+}
+
+.reference-vortex-control:is(:active, [data-holding]) .reference-vortex-hint-release {
+  animation: reference-vortex-release 1.4s steps(1, end) forwards;
+}
+
+@media (hover: none) {
+  .reference-vortex-hint {
+    inset: 16px 16px auto auto;
+    visibility: visible;
+  }
+
+  .reference-vortex-hint > span {
+    justify-self: end;
+  }
+
+  .reference-vortex-hint-tap {
+    opacity: 1;
+  }
+
+  .reference-vortex-hint-click {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reference-vortex-control {
+    display: none;
+  }
+}
+
+@keyframes reference-vortex-hold {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes reference-vortex-release {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

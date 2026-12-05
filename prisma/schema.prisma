@@ -440,8 +440,100 @@ model Organization {
   aiUsageLogs       AIUsageLog[]
   auditLogs         AuditLog[]
   localePreferences LocalePreference[]
+  billingOrders     BillingOrder[]
 
   @@map("organizations")
+}
+
+enum BillingProvider {
+  stripe
+  paypal
+}
+
+enum BillingMode {
+  test
+  live
+}
+
+enum BillingOrderStatus {
+  pending
+  failed
+  paid
+  partially_refunded
+  refunded
+  disputed
+}
+
+enum BillingMovementKind {
+  charge
+  refund
+  reversal
+}
+
+model BillingOrder {
+  id                String             @id @default(cuid())
+  organizationId    String             @map("organization_id")
+  createdBy         String             @map("created_by")
+  plan              OrganizationPlan
+  provider          BillingProvider
+  mode              BillingMode
+  status            BillingOrderStatus @default(pending)
+  amountMinor       Int                @map("amount_minor")
+  currency          String
+  refundedMinor     Int                @default(0) @map("refunded_minor")
+  providerOrderId   String?            @map("provider_order_id")
+  providerPaymentId String?            @map("provider_payment_id")
+  checkoutUrl       String?            @map("checkout_url")
+  paymentMethod     String?            @map("payment_method")
+  requestedMethod   String?            @map("requested_method")
+  paidAt            DateTime?          @map("paid_at")
+  refundedAt        DateTime?          @map("refunded_at")
+  grantFrom         DateTime?          @map("grant_from")
+  grantUntil        DateTime?          @map("grant_until")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  movements         BillingMovement[]
+  events            BillingEvent[]
+
+  @@unique([provider, mode, providerOrderId])
+  @@unique([provider, mode, providerPaymentId])
+  @@index([organizationId, mode, status, grantUntil])
+  @@index([mode, createdAt])
+  @@map("billing_orders")
+}
+
+model BillingMovement {
+  id          String              @id @default(cuid())
+  orderId     String              @map("order_id")
+  provider    BillingProvider
+  mode        BillingMode
+  currency    String
+  kind        BillingMovementKind
+  amountMinor Int                 @map("amount_minor")
+  reference   String
+  occurredAt  DateTime            @map("occurred_at")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  order       BillingOrder        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, kind, reference])
+  @@index([mode, occurredAt])
+  @@map("billing_movements")
+}
+
+model BillingEvent {
+  id         String          @id @default(cuid())
+  orderId    String          @map("order_id")
+  provider   BillingProvider
+  mode       BillingMode
+  externalId String          @map("external_id")
+  kind       String
+  createdAt  DateTime        @default(now()) @map("created_at")
+  order      BillingOrder    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, mode, externalId])
+  @@index([orderId])
+  @@map("billing_events")
 }
 
 model OrganizationMember {
@@ -510,6 +602,7 @@ model Project {
   sourceSnapshots              SourceSnapshot[]
   evidenceManifests            EvidenceManifest[]
   reportShares                 ReportShare[]
+  contentItems                 ContentRemediationItem[]
 
   @@index([userId])
   @@index([organizationId])
@@ -801,6 +894,60 @@ model ActionItem {
 
   @@index([projectId, priority, status])
   @@map("action_items")
+}
+
+enum ContentChannel {
+  wordpress
+  discourse
+  reddit
+  forum
+  wikipedia
+}
+
+enum ContentRemediationStatus {
+  draft
+  rejected
+  manual_review
+  publishing
+  published
+  publish_failed
+  publish_unknown
+  recorded
+}
+
+enum ContentBacklinkStatus {
+  unknown
+  present
+  absent
+}
+
+model ContentRemediationItem {
+  id             String                   @id @default(cuid())
+  projectId      String                   @map("project_id")
+  gapId          String                   @map("gap_id")
+  channel        ContentChannel
+  status         ContentRemediationStatus @default(draft)
+  title          String
+  body           String                   @db.Text
+  targetUrl      String?                  @map("target_url")
+  sources        Json
+  followUpQueries String[]                @map("follow_up_queries")
+  sourceRunId    String?                  @map("source_run_id")
+  publicationUrl String?                 @map("publication_url")
+  externalId     String?                 @map("external_id")
+  backlink       ContentBacklinkStatus   @default(unknown)
+  createdBy      String                  @map("created_by")
+  reviewedBy     String?                 @map("reviewed_by")
+  publishedAt    DateTime?               @map("published_at")
+  checkedAt      DateTime?               @map("checked_at")
+  version        Int                     @default(0)
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  project        Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, updatedAt])
+  @@index([projectId, gapId, channel])
+  @@map("content_remediation_items")
 }
 
 model Report {

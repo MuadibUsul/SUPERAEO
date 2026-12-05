@@ -1,42 +1,107 @@
-import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { CognitionUniverse } from "@/components/semantic-intelligence/cognition-universe";
+import { Suspense, type CSSProperties } from "react";
+
 import { demoUniverseNodes } from "@/components/semantic-intelligence/demo-universe";
-import { adaptNebulaNodes } from "@/components/semantic-intelligence/universe-adapter";
-import { Button } from "@/components/ui/button";
+import type { UniverseNode, UniverseType } from "@/components/semantic-intelligence/universe-adapter";
 import type { Locale } from "@/i18n/config";
-import type { getDictionary } from "@/i18n/dictionaries";
-import { getFeaturedNebula } from "@/server/semantic-nebula/featured-nebula";
+import type { ResearchFigureCopy } from "@/i18n/research";
+import "./public-nebula.css";
 
-/** The full field lives on the project page; the hero keeps enough to read as a field. */
-const HERO_NODE_LIMIT = 600;
+type FigureNode = Pick<UniverseNode, "type" | "label" | "strength">;
+type FigureCopyProps = { copy: ResearchFigureCopy; locale: Locale };
 
-export async function PublicNebulaHero({ locale, hero }: { locale: Locale; hero: ReturnType<typeof getDictionary>["homeHero"] }) {
-  const zh = locale === "zh-CN";
-  const featured = await getFeaturedNebula();
-  const featuredNodes = featured ? adaptNebulaNodes(featured.nodeJson, HERO_NODE_LIMIT, undefined, false) : [];
-  const showsRealField = featuredNodes.length > 0;
-  const nodes = showsRealField ? featuredNodes : demoUniverseNodes();
-  const subjectName = showsRealField && featured ? featured.subjectName : zh ? "你的品牌" : "Your brand";
-  return <section className="mx-auto max-w-[1440px] px-5 pb-12 pt-12 sm:px-8 lg:px-12 lg:pt-20">
-    <div className="grid items-center gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
-      <div className="py-4 lg:pb-16">
-        <p className="flex items-center gap-2 text-[11px] font-medium tracking-[0.12em] text-muted-foreground"><span className="size-1.5 rounded-full bg-primary" />COGNITION INTELLIGENCE PLATFORM</p>
-        <h1 className="mt-7 text-[clamp(2.6rem,4.3vw,4.4rem)] font-semibold leading-[1.18] tracking-[-0.055em]">{zh ? <>从 AI 的回答里，<br />找到你的<span className="text-primary">下一步。</span></> : <>Find your next move<br />in <span className="text-primary">AI answers.</span></>}</h1>
-        <p className="mt-6 max-w-lg text-base leading-8 text-muted-foreground">{zh ? "观察指定模型在指定问题和时间下如何描述你。看见认知缺口，回到原始证据，让优化有重点。" : "Observe how specified models describe you for selected questions and times. Find gaps, inspect the evidence, and focus your improvements."}</p>
-        <div className="mt-8 flex flex-wrap items-center gap-3">
-          <Button asChild size="lg"><Link href={`/${locale}/start`}>{zh ? "开始我的分析" : "Start my analysis"}<ArrowRight /></Link></Button>
-          <Link href="#how-it-works" className="inline-flex h-11 items-center gap-2 px-3 text-sm font-medium text-muted-foreground hover:text-foreground">{zh ? "了解工作流程" : "See how it works"}<ArrowUpRight className="size-4" /></Link>
-        </div>
-        <p className="mt-5 text-xs text-muted-foreground">{zh ? "品牌 · 人物 · 网站 · 产品" : "Brands · People · Websites · Products"}</p>
+const groups = [
+  { key: "association", x: 32, y: 30 },
+  { key: "scenario", x: 70, y: 33 },
+  { key: "risk", x: 69, y: 70 },
+  { key: "competition", x: 30, y: 67 },
+] as const;
+
+const groupByType: Record<UniverseType, (typeof groups)[number]["key"]> = {
+  positive: "association", entity: "association", attribute: "association",
+  relation: "association", evidence: "association", opportunity: "scenario",
+  context: "scenario", activity: "scenario", risk: "risk", competitor: "competition",
+};
+
+function SemanticFigure({
+  copy, subjectName, nodes,
+}: { copy: ResearchFigureCopy; subjectName?: string; nodes: FigureNode[] }) {
+  const clusters = groups.map((group, index) => ({
+    ...group,
+    label: copy.groups[index],
+    terms: nodes.filter((node) => groupByType[node.type] === group.key).slice(0, 14),
+  }));
+  const visibleClusters = clusters.filter((cluster) => cluster.terms.length > 0);
+
+  return (
+    <figure className="research-figure" aria-labelledby="research-figure-title" aria-describedby="research-figure-caption">
+      <div className="research-figure-header research-label">
+        <span id="research-figure-title">{copy.title}</span>
+        <span className="research-data-state">{subjectName ? copy.sample : copy.demo}</span>
       </div>
-      <div className="dark relative isolate h-[380px] overflow-hidden rounded-[24px] border border-white/10 bg-[#060911] text-white shadow-[0_24px_70px_-32px_rgba(39,29,85,0.45)] sm:h-[480px] lg:h-[550px]">
-        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between border-b border-white/10 px-5 py-4 text-[11px]"><span className="font-medium tracking-wide text-slate-200">{zh ? "认知星云" : "COGNITION NEBULA"}</span><span className="rounded-full border border-white/15 px-2 py-1 text-slate-400">{showsRealField ? subjectName : zh ? "演示数据" : "Demo data"}</span></div>
-        <CognitionUniverse variant="ambient" nodes={nodes} subjectName={subjectName} className="absolute inset-0 h-full w-full" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#060911] to-transparent px-5 pb-5 pt-20"><p className="text-sm font-medium">{zh ? "让分散的回答，呈现关系。" : "See the connections in scattered answers."}</p><p className="mt-2 text-[11px] leading-5 text-slate-400">{showsRealField ? (zh ? `${subjectName} 的语义场，来自已抽样的 AI 回答。` : `The semantic field of ${subjectName}, read from sampled AI answers.`) : hero.demoLabel}</p></div>
+
+      <div className="research-plot" aria-hidden="true">
+        <div className="research-plot-axis" />
+        <div className="research-plot-core"><i />{subjectName ?? copy.demoSubject}</div>
+        {visibleClusters.map((cluster) => (
+            <div key={cluster.key} className={`research-cluster research-cluster-${cluster.key}`}
+              style={{ left: `${cluster.x}%`, top: `${cluster.y}%` }}>
+              <span className="research-cluster-label">{cluster.label}</span>
+              {cluster.terms.map((node, point) => {
+                const angle = point * 2.39996323;
+                const radius = Math.sqrt(point + 1) * 7.8;
+                const style = {
+                  "--term-x": `${(50 + Math.cos(angle) * radius).toFixed(2)}%`,
+                  "--term-y": `${(50 + Math.sin(angle) * radius).toFixed(2)}%`,
+                  "--term-size": `${(2 + node.strength * 5).toFixed(1)}px`,
+                } as CSSProperties;
+                return <i className="research-term" key={`${node.label}-${point}`} style={style} />;
+              })}
+            </div>
+        ))}
       </div>
-    </div>
-    <div className="mt-10 grid gap-5 border-y border-border py-5 text-xs text-muted-foreground sm:grid-cols-3"><p><span className="mr-2 font-mono text-primary">01</span>{zh ? "每条判断，可追溯至回答" : "Trace judgments back to answers"}</p><p><span className="mr-2 font-mono text-primary">02</span>{zh ? "模型分歧与样本边界可见" : "Visible disagreement and sample limits"}</p><p><span className="mr-2 font-mono text-primary">03</span>{zh ? "从发现问题，到复测变化" : "From finding gaps to measuring change"}</p></div>
-  </section>;
+
+      <figcaption id="research-figure-caption">
+        {subjectName && <strong>{subjectName}</strong>}
+        <p>{subjectName ? copy.sampleCaption : copy.demoCaption}</p>
+        <ul className="research-legend research-label">
+          {visibleClusters.map((cluster) => (
+            <li key={cluster.key} className={`research-cluster-${cluster.key}`}><i aria-hidden="true" />{cluster.label}</li>
+          ))}
+        </ul>
+        <details className="research-terms">
+          <summary>{copy.terms}</summary>
+          <dl>
+            {visibleClusters.map((cluster) => (
+              <div key={cluster.key}><dt>{cluster.label}</dt><dd>{cluster.terms.slice(0, 2).map((term) => term.label).join(" · ")}</dd></div>
+            ))}
+          </dl>
+        </details>
+      </figcaption>
+    </figure>
+  );
 }
 
+function DemoFigure({ copy, locale }: FigureCopyProps) {
+  return <SemanticFigure copy={copy} nodes={demoUniverseNodes(locale)} />;
+}
+
+async function FeaturedFigure({ copy, locale }: FigureCopyProps) {
+  const { getFeaturedNebula } = await import("@/server/semantic-nebula/featured-nebula");
+  const featured = await getFeaturedNebula();
+  if (!featured) return <DemoFigure copy={copy} locale={locale} />;
+  return <SemanticFigure copy={copy} subjectName={featured.subjectName} nodes={featured.nodes} />;
+}
+
+export function PublicNebulaHero({
+  copy, locale, mode = "demo",
+}: FigureCopyProps & { mode?: "demo" | "published" }) {
+  return (
+    <div className="research-masthead-art">
+      {mode === "published" && process.env.HOME_FEATURED_PROJECT_ID?.trim() ? (
+        <Suspense fallback={<DemoFigure copy={copy} locale={locale} />}>
+          <FeaturedFigure copy={copy} locale={locale} />
+        </Suspense>
+      ) : <DemoFigure copy={copy} locale={locale} />}
+    </div>
+  );
+}

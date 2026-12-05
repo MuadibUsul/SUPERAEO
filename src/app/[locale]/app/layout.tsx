@@ -14,7 +14,7 @@ export default async function CustomerAppLayout({
   const session = await requirePageSession(locale);
 
   return (
-    <AppShell locale={locale} session={session} mode="app">
+    <AppShell locale={locale} accountEmail={session.user.email} mode="app">
       {children}
     </AppShell>
   );

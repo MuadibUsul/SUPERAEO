@@ -4,17 +4,18 @@ import { normalizeLocale } from "@/i18n/config";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ plan?: string | string[] }>;
 };
 
-export default async function LoginPage({ params }: PageProps) {
-  const { locale: rawLocale } = await params;
+export default async function LoginPage({ params, searchParams }: PageProps) {
+  const [{ locale: rawLocale }, { plan }] = await Promise.all([params, searchParams]);
   const locale = normalizeLocale(rawLocale);
 
   return (
-    <div className="min-h-screen">
-      <SiteHeader locale={locale} />
-      <main className="app-canvas flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12 sm:px-6">
-        <AuthForm mode="login" locale={locale} />
+    <div className="flex flex-1 flex-col">
+      <SiteHeader locale={locale} page="login" />
+      <main className="flex flex-1 items-start justify-center px-4 pt-24 pb-12 sm:items-center sm:px-8 sm:pt-28 sm:pb-16">
+        <AuthForm mode="login" locale={locale} billingPlan={plan === "pro" || plan === "scale" ? plan : undefined} />
       </main>
     </div>
   );

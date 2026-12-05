@@ -65,6 +65,8 @@ APP_BASE_URL=https://你的域名
 > **ENCRYPTION_KEY 一旦生成不要更换**：操作员控制台里保存的 AI 提供方密钥都用它加密，换掉会导致所有已存密钥无法解密。
 > 域名占位符同样出现在 `deploy/Caddyfile` 里，记得一起替换。
 
+为静态首页生成绝对 canonical 和语言链接时，本地 Compose 构建从 `deploy/.env` 读取公开的 `APP_BASE_URL`，GitHub Actions 镜像构建从同名 Actions 变量读取。
+
 ## 3. DNS
 
 在域名注册商/DNS 面板添加记录：
@@ -80,7 +82,7 @@ APP_BASE_URL=https://你的域名
 
 ```bash
 cd /opt/aeo
-docker compose -f deploy/docker-compose.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 ```
 
 启动顺序由 compose 编排：
@@ -151,7 +153,7 @@ gunzip -c backups/aeo-20260814-023000.dump.gz | docker compose exec -T postgres 
 ```bash
 cd /opt/aeo
 git pull
-docker compose -f deploy/docker-compose.yml up -d --build   # 迁移自动执行
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build   # 迁移自动执行
 ```
 
 新迁移默认自动应用。升级前先 `./backup.sh` 一次。

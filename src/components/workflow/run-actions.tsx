@@ -5,15 +5,18 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { reloadCurrentPage } from "@/lib/client/reload";
+import type { prepareContentRetest } from "@/server/content-remediation/retest";
 
 export function CreateRunButton({
   projectId,
   disabled,
   disabledReason,
+  preset,
 }: {
   projectId: string;
   disabled?: boolean;
   disabledReason?: string | null;
+  preset?: { label: string; request: NonNullable<Awaited<ReturnType<typeof prepareContentRetest>>>["request"] };
 }) {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -21,20 +24,25 @@ export function CreateRunButton({
   async function createRun() {
     setError(null);
     setIsLoading(true);
-    const response = await fetch(`/api/projects/${projectId}/runs`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ runType: "baseline", sampleCountPerQuery: 1 }),
-    });
-    const payload = await response.json().catch(() => null);
-
-    if (!response.ok) {
+    try {
+      const response = await fetch(`/api/projects/${projectId}/runs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(preset?.request ?? { runType: "baseline", sampleCountPerQuery: 1 }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error ?? "Run could not be created.");
+      if (preset) {
+        const url = new URL(location.href);
+        url.searchParams.delete("contentItem");
+        location.assign(url.href);
+        return;
+      }
+      reloadCurrentPage();
+    } catch (cause) {
       setIsLoading(false);
-      setError(payload?.error ?? "Run could not be created.");
-      return;
+      setError(cause instanceof Error ? cause.message : "Run could not be created.");
     }
-
-    reloadCurrentPage();
   }
 
   return (
@@ -48,7 +56,7 @@ export function CreateRunButton({
             className={`absolute h-4 w-4 transition-opacity ${isLoading ? "animate-spin opacity-100" : "opacity-0"}`}
           />
         </span>
-        <span>Create baseline run</span>
+        <span>{preset?.label ?? "Create baseline run"}</span>
       </Button>
       {disabled && disabledReason ? (
         <p className="text-sm text-muted-foreground">{disabledReason}</p>

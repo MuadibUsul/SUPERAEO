@@ -32,6 +32,8 @@ COPY prisma.config.ts ./
 RUN npx prisma generate
 
 COPY . .
+# The static homepage uses this public origin for canonical and language URLs.
+ARG APP_BASE_URL
 RUN npm run build
 
 # ---------------------------------------------------------------------------
@@ -68,6 +70,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --from=builder --chown=nextjs:nodejs /app/deploy/check-billing-deployment.ts ./deploy/check-billing-deployment.ts
 COPY --from=builder --chown=nextjs:nodejs /app/src ./src
 COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./
 COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./

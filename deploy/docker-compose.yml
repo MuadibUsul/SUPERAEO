@@ -1,6 +1,6 @@
 # CIP production stack: web + worker + PostgreSQL + Redis behind Caddy.
 #
-#   docker compose -f deploy/docker-compose.yml up -d --build
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
 #
 # Configuration comes from deploy/.env (see .env.production.example at the
 # repo root). Only Caddy publishes ports 80/443; Postgres and Redis are
@@ -50,6 +50,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      args:
+        APP_BASE_URL: ${APP_BASE_URL:-}
     env_file: .env
     depends_on:
       migrate:

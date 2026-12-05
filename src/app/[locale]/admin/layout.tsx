@@ -14,7 +14,7 @@ export default async function AdminLayout({
   const session = await requireAdminPageSession(locale);
 
   return (
-    <AppShell locale={locale} session={session} mode="admin">
+    <AppShell locale={locale} accountEmail={session.user.email} mode="admin">
       {children}
     </AppShell>
   );

@@ -16,7 +16,7 @@ export default async function LocaleLayout({
     notFound();
   }
 
-  return <>{children}<SiteFooter locale={locale} /></>;
+  return <div lang={locale} className="flex min-h-dvh flex-col">{children}<SiteFooter locale={locale} /></div>;
 }
 
 export function generateStaticParams(): { locale: Locale }[] {

@@ -190,7 +190,7 @@ export function AIProviderForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
+        <form method="post" onSubmit={submit} className="grid gap-4 lg:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor={`${mode}-name`}>Provider name</Label>
             <Input

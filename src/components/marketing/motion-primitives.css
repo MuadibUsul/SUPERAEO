@@ -1,0 +1,290 @@
+/* ============================================================================
+   contentarchitecture.dev — Pixel-Matched Motion & Signature Primitives
+   ============================================================================ */
+
+:root {
+  --ca-off-white: #f1eee7;
+  --ca-black: #232323;
+  --ca-black-deep: #000000;
+  --ca-white: #ffffff;
+  --ca-dark-grey: #5b5a56;
+  --ca-ghost-grey: #dedede;
+  --ca-mid-grey: #cbcbcb;
+  --ca-accent: #ff9100;
+  --ca-ease-quint-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ca-ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* 1. Per-character Odometer Roll Hover (520ms Quintic Out, 28ms stagger) */
+.ca-odo {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.ca-odo-space {
+  display: inline-block;
+  width: 0.36em;
+}
+
+.ca-odo-char {
+  display: inline-block;
+  height: 1.15em;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.ca-odo-strip {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(0%);
+  transition: transform 520ms var(--ca-ease-quint-out);
+  transition-delay: calc(var(--odo-idx, 0) * 28ms);
+  will-change: transform;
+}
+
+.ca-odo-strip > span {
+  display: block;
+  height: 1.15em;
+  line-height: 1.15em;
+}
+
+:is(a, button, label, .ca-odo-trigger):hover .ca-odo-strip,
+:is(a, button, label, .ca-odo-trigger):focus-visible .ca-odo-strip {
+  transform: translateY(-50%);
+}
+
+/* 2. Ticket-Shaped Split-Pill Button with SVG Connector Notches */
+.ca-ticket-btn {
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: center;
+  min-block-size: 48px;
+  font-family: var(--reference-mono, ui-monospace, monospace);
+  font-size: clamp(13px, calc(12.8px + 0.16vw), 15px);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  transition: transform 140ms var(--ca-ease-out);
+}
+
+.ca-ticket-btn:active {
+  transform: translateY(1px);
+}
+
+.ca-ticket-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding-inline: 20px;
+  border-radius: 8px;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  transition: background-color 180ms var(--ca-ease-out), color 180ms var(--ca-ease-out);
+}
+
+.ca-ticket-seg--right {
+  padding-inline: 22px 26px;
+}
+
+.ca-ticket-connector {
+  flex: none;
+  width: 10px;
+  height: 48px;
+  margin-inline: -3px;
+  color: var(--btn-bg);
+  transition: color 180ms var(--ca-ease-out);
+  pointer-events: none;
+}
+
+.ca-ticket-btn--dark {
+  --btn-bg: var(--ca-black);
+  --btn-fg: var(--ca-white);
+}
+.ca-ticket-btn--dark:hover {
+  --btn-bg: var(--ca-black-deep);
+}
+
+.ca-ticket-btn--ghost {
+  --btn-bg: var(--ca-ghost-grey);
+  --btn-fg: var(--ca-black);
+}
+.ca-ticket-btn--ghost:hover {
+  --btn-bg: var(--ca-white);
+}
+
+.ca-ticket-btn--paper {
+  --btn-bg: var(--ca-off-white);
+  --btn-fg: var(--ca-black);
+}
+.ca-ticket-btn--paper:hover {
+  --btn-bg: var(--ca-white);
+}
+
+/* Status Ping Dot (#ff9100) */
+.ca-status-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--ca-accent);
+}
+
+.ca-status-ping {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--ca-accent);
+  animation: ca-status-ping 1.8s var(--ca-ease-out) infinite;
+}
+
+@keyframes ca-status-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  75%, 100% {
+    transform: scale(2.7);
+    opacity: 0;
+  }
+}
+
+/* 3. Rolling Numeric Odometer */
+.ca-roll-num {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.ca-roll-digit {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
+  text-align: center;
+}
+
+.ca-roll-track {
+  display: flex;
+  flex-direction: column;
+  transition: transform 540ms var(--ca-ease-quint-out);
+  will-change: transform;
+}
+
+.ca-roll-cell {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+
+.ca-roll-static {
+  display: inline-block;
+  line-height: 1;
+}
+
+/* 4. ASCII Dissolve Seam */
+.ca-ascii-seam {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: clamp(120px, 18vw, 280px);
+  margin-block: -1px;
+  overflow: hidden;
+  background: var(--ca-off-white);
+}
+
+.ca-ascii-seam[data-reverse] {
+  background: var(--ca-black);
+}
+
+.ca-ascii-seam-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 5. Zero-CPU Ambient Monospace Text Wall (Dark Sections) */
+.ca-ambient-field {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+  inset-inline: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='72' viewBox='0 0 520 72'%3E%3Cg fill='%23f1eee7' fill-opacity='0.065' font-family='monospace' font-size='10' letter-spacing='0.8'%3E%3Ctext x='0' y='12'%3EANSWERPRINT.DEV // MULTI-MODEL SAMPLING · RAW ANSWERS · RESPONSE HASH%3C/text%3E%3Ctext x='-24' y='30'%3ESEMANTIC NEBULA · TERM GRAVITY · OBSERVATION CONDITIONS · BASELINE STUDY%3C/text%3E%3Ctext x='12' y='48'%3EED25519 SIGNATURE · EXPIRY · REVOCATION · TREATMENT &amp; CONTROL · RETEST%3C/text%3E%3Ctext x='-14' y='66'%3EMENTIONS · RECOMMENDATIONS · CITATIONS · MODEL DISAGREEMENT · VERIFY%3C/text%3E%3C/g%3E%3C/svg%3E");
+  background-size: 520px 72px;
+}
+
+.ca-ambient-field[data-focused] {
+  opacity: 0.9;
+}
+
+/* 6. Vertical Mask Line Reveal (data-split="lines" style) */
+.ca-reveal-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.ca-reveal-inner {
+  display: block;
+  transform: translateY(105%);
+  opacity: 0;
+  transition:
+    transform 680ms var(--ca-ease-quint-out),
+    opacity 520ms var(--ca-ease-out);
+}
+
+.ca-reveal-inner[data-revealed="true"] {
+  transform: translateY(0%);
+  opacity: 1;
+}
+
+/* 7. Blinking Terminal/Typewriter Cursor */
+@keyframes ca-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.ca-cursor {
+  display: inline-block;
+  width: 0.56em;
+  height: 1.05em;
+  margin-inline-start: 2px;
+  vertical-align: -0.14em;
+  background: var(--ca-accent);
+  animation: ca-cursor-blink 0.9s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ca-odo-strip {
+    transition: none;
+    transform: none !important;
+  }
+  .ca-status-ping,
+  .ca-cursor {
+    animation: none;
+    opacity: 0;
+  }
+  .ca-roll-track {
+    transition: none;
+  }
+  .ca-reveal-inner {
+    transform: none;
+    opacity: 1;
+    transition: none;
+  }
+}

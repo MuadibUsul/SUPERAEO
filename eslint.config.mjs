@@ -12,7 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Local generated presentation artifacts are not part of the application.
+    // Local runtime and generated review artifacts are not application source.
+    ".local/**",
+    ".artifacts/**",
     "docs/pitch/**",
   ]),
 ]);

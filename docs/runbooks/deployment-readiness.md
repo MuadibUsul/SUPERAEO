@@ -78,6 +78,12 @@ Confirm:
 - non-operator user receives 403 for admin APIs
 - session cookies are secure in production
 
+### Paid Enrollment
+
+- Set `CIP_SALES_EMAIL` to a public inbox monitored by the deployment operator. Verify that both paid-plan links open a draft with the selected plan in the subject. An unset address directs visitors to the deployment owner or Free signup.
+- Confirm the plan with the customer using the deployment's agreement and billing process. After agreement, an authorized database operator can set the target organization's `plan` to `pro` or `scale`. Check the workspace name and current plan before making the change.
+- Verify the customer workspace shows the selected plan and the expected project and monthly audit limits. Organization-level quota overrides take precedence over plan defaults.
+
 ### Observability
 
 Confirm:

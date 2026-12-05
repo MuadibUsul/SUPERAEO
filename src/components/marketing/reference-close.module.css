@@ -1,0 +1,112 @@
+@property --iris-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.track {
+  --eye-diameter: min(80vw, 65.5svh);
+  position: relative;
+  background: var(--section-dark);
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  min-block-size: 100svh;
+  overflow: clip;
+  isolation: isolate;
+  background: #232323;
+}
+
+.rings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rings img {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: max(106%, 148.9svh);
+  max-inline-size: none;
+  block-size: auto;
+  translate: -50% -50%;
+}
+
+.paper {
+  --iris-radius: calc(var(--eye-diameter) / 2);
+  position: relative;
+  display: grid;
+  place-items: center;
+  clip-path: circle(var(--iris-radius) at center);
+  background: var(--section-paper);
+  color: var(--section-ink);
+  text-align: center;
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: min(calc(var(--eye-diameter) * .8), 100%);
+  gap: 24px;
+}
+
+.copy h2 {
+  white-space: pre-line;
+  text-wrap: balance;
+}
+
+@media (min-width: 1024px) {
+  .copy { gap: 28px; }
+}
+
+@supports (animation-timeline: view()) and (animation-range: contain) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .track {
+      min-block-size: 180svh;
+      view-timeline-name: --research-closing-track;
+      view-timeline-axis: block;
+    }
+
+    .frame {
+      position: sticky;
+      inset-block-start: 0;
+    }
+
+    .paper,
+    .copy,
+    .rings {
+      animation-timeline: --research-closing-track;
+      animation-range: contain;
+      animation-duration: 1s;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+    }
+
+    .paper { animation-name: open-eye; }
+    .copy { animation-name: reveal-copy; }
+    .rings { animation-name: turn-field; }
+
+    .frame:focus-within .paper,
+    .frame:focus-within .copy { animation-name: none; }
+  }
+}
+
+@keyframes open-eye {
+  0% { --iris-radius: 0px; }
+  44% { --iris-radius: calc(var(--eye-diameter) * .262); }
+  92% { --iris-radius: calc(var(--eye-diameter) * .327); }
+  100% { --iris-radius: calc(var(--eye-diameter) / 2); }
+}
+
+@keyframes reveal-copy {
+  0%, 28% { opacity: 0; }
+  58%, 100% { opacity: 1; }
+}
+
+@keyframes turn-field {
+  from { transform: scale(1.04) rotate(0deg); }
+  to { transform: scale(1.13) rotate(-5deg); }
+}

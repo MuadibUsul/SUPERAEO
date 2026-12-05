@@ -51,6 +51,7 @@ jobs:
           npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
       - run: npx tsc --noEmit
       - run: npm test
+      - run: npx tsx --test deploy/check-billing-deployment.test.ts
       - run: npm run test:auth-matrix
       - run: npm run check:api-auth
       - run: npm run check:api-trace
@@ -60,7 +61,7 @@ jobs:
         run: |
           cp .env.production.example deploy/.env
           trap 'rm -f deploy/.env' EXIT
-          docker compose -p aeo-preflight -f deploy/docker-compose.shared.yml config --format json \
+          docker compose --env-file deploy/.env -p aeo-preflight -f deploy/docker-compose.shared.yml config --format json \
             | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const c=JSON.parse(s);if(c.services.worker.healthcheck?.disable!==true)throw new Error('Worker inherited the web healthcheck');if(c.services.web.healthcheck?.disable===true)throw new Error('Web healthcheck is disabled');console.log('Container roles are valid.')})"
 
   deploy:
@@ -86,6 +87,8 @@ jobs:
           context: .
           file: deploy/Dockerfile
           push: true
+          build-args: |
+            APP_BASE_URL=${{ vars.APP_BASE_URL }}
           tags: |
             ghcr.io/muadibusul/superaeo:${{ github.sha }}
             ghcr.io/muadibusul/superaeo:latest
@@ -113,11 +116,13 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
           APP_IMAGE: ghcr.io/muadibusul/superaeo:${{ github.sha }}
+          PUBLIC_BUILD_ORIGIN: ${{ vars.APP_BASE_URL }}
         run: |
+          expected_origin_b64="$(printf '%s' "$PUBLIC_BUILD_ORIGIN" | base64 -w0)"
           printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "APP_IMAGE='$APP_IMAGE' bash -s" <<'REMOTE'
+            "APP_IMAGE='$APP_IMAGE' EXPECTED_APP_BASE_URL_B64='$expected_origin_b64' bash -s" <<'REMOTE'
             set -euo pipefail
             repo=/home/deploy/aeo
             if [ ! -d "$repo/.git" ]; then
@@ -128,14 +133,18 @@ jobs:
             git checkout master
             git pull --ff-only origin master
             test -s deploy/.env || { echo "deploy/.env is missing" >&2; exit 1; }
-            export APP_IMAGE
-            docker compose -p aeo -f deploy/docker-compose.shared.yml config --quiet
-            docker compose -p aeo -f deploy/docker-compose.shared.yml pull
-            docker compose -p aeo -f deploy/docker-compose.shared.yml up -d --wait --wait-timeout 120
-            # `bash -s` consumes this heredoc from stdin, so every exec below must
-            # detach stdin (`< /dev/null`) or it swallows the rest of the script
-            # and the step "succeeds" without running the readiness gates.
-            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run trust:readiness < /dev/null
-            docker compose -p aeo -f deploy/docker-compose.shared.yml exec -T web npm run worker:readiness < /dev/null
-            docker compose -p aeo -f deploy/docker-compose.shared.yml ps < /dev/null
+            export APP_IMAGE EXPECTED_APP_BASE_URL_B64
+            compose=(docker compose --env-file deploy/.env -p aeo -f deploy/docker-compose.shared.yml)
+            # Compose subprocesses must detach stdin so they don't consume the
+            # remainder of the script from `bash -s`.
+            "${compose[@]}" config --quiet < /dev/null
+            "${compose[@]}" pull < /dev/null
+            "${compose[@]}" run --rm --no-deps --pull never -T --env EXPECTED_APP_BASE_URL_B64 web \
+              ./node_modules/.bin/tsx deploy/check-billing-deployment.ts < /dev/null
+            "${compose[@]}" up -d --wait --wait-timeout 120 < /dev/null
+            "${compose[@]}" exec -T web npm run trust:readiness < /dev/null
+            "${compose[@]}" exec -T web npm run worker:readiness < /dev/null
+            "${compose[@]}" exec -T --env EXPECTED_APP_BASE_URL_B64 web \
+              ./node_modules/.bin/tsx deploy/check-billing-deployment.ts --probe-callbacks < /dev/null
+            "${compose[@]}" ps < /dev/null
           REMOTE

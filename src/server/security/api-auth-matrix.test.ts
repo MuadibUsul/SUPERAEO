@@ -113,6 +113,9 @@ test(
       { handler: asHandler((await import("@/app/api/projects/[projectId]/keywords/generate/route")).POST), params: { projectId: p } },
       { handler: asHandler((await import("@/app/api/projects/[projectId]/queries/generate/route")).POST), params: { projectId: p } },
       { handler: asHandler((await import("@/app/api/projects/[projectId]/opportunities/route")).POST), params: { projectId: p } },
+      { handler: asHandler((await import("@/app/api/projects/[projectId]/content/route")).POST), params: { projectId: p } },
+      { handler: asHandler((await import("@/app/api/billing/checkout/route")).POST), params: {} },
+      { handler: asHandler((await import("@/app/api/billing/paypal/capture/route")).POST), params: {} },
       { handler: asHandler((await import("@/app/api/projects/[projectId]/question-territory/route")).POST), params: { projectId: p } },
       { handler: asHandler((await import("@/app/api/projects/[projectId]/semantic-nebula/route")).POST), params: { projectId: p } },
       { handler: asHandler((await import("@/app/api/projects/[projectId]/semantic-coverage/route")).POST), params: { projectId: p } },
@@ -164,6 +167,6 @@ test(
       }
     }
 
-    assert.equal(cases.length, 24);
+    assert.equal(cases.length, 27);
   },
 );

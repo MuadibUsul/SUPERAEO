@@ -3,6 +3,8 @@
 > 单一开发记录。2026-09-18 由多份开发过程文档合并而成，被合并的文档已删除。
 > 基线：`master` @ `1f42d73`（PR #18）· 本文所有数字均为实测值
 >
+> 本文保留该基线的架构记录和后续事件。当前应用入口、权限和证据边界见 [路由地图](docs/architecture/route-map.md)。界面规范及浏览器验证见 [设计系统](docs/design-system.md)。
+>
 > **被合并并删除的文件**（内容已并入本文，详细原文可从 git 历史取回）：
 > `AEOSTRU.md`、`P01.md`、`PLANS.md`、`plan06171210.md`、`dcdyyxy.md`、`2609141837.md`、
 > `docs/2026-05-21-1323-system-state-snapshot.md`、`docs/project-snapshot-architecture-experience-audit-2026-05-21.md`

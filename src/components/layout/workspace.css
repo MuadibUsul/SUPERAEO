@@ -1,0 +1,35 @@
+.workspace-shell {
+  min-height: 100dvh;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.workspace-sidebar {
+  background: var(--secondary);
+}
+
+.workspace-nav-link {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.workspace-nav-link:hover { color: var(--foreground); background: var(--muted); }
+.workspace-nav-link[aria-current="page"] {
+  border-color: var(--border);
+  border-inline-start-color: var(--primary);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.workspace-nav-link--nested { padding-inline-start: 2.4rem; }
+.workspace-shell .text-faint { color: var(--muted-foreground); }
